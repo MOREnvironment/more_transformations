@@ -136,10 +136,22 @@ def llh_to_ecef(lat: ArrayLike, lon: ArrayLike, h: ArrayLike, *, unit: str = "de
     return np.stack(np.broadcast_arrays(x, y, z), axis=-1)
 
 
+_COORD_MAX = 1e100  # [m], see the overflow guard in `_ecef_to_llh_one`
+
+
 def _ecef_to_llh_one(x: float, y: float, z: float, tol: float, unit: str) -> tuple[float, float, float]:
     """`ecef_to_llh` for one point."""
     a = WGS84_A
     e2 = WGS84_E2
+
+    # Overflow guard. The iteration squares x and y and multiplies p by cos and sin; with every coordinate at most
+    # _COORD_MAX = 1e100 m the squares stay below 1e200, far under the binary64 maximum 1.8e308 (x**2 alone overflows
+    # at 1.3e154 m). The bound is 1e91 times the supported height of 1e9 m.
+    if not (abs(x) <= _COORD_MAX and abs(y) <= _COORD_MAX and abs(z) <= _COORD_MAX):
+        raise ValueError(
+            f"ecef_to_llh: the point (x, y, z) = ({x}, {y}, {z}) m is outside the supported domain "
+            f"(each coordinate at most {_COORD_MAX:g} m in magnitude)"
+        )
 
     p = np.sqrt(x**2 + y**2)  # (Fossen 2011, Algorithm 2.4, step 1, p. 37)
     lon = np.arctan2(y, x)  # (Fossen 2011, eq. 2.89, p. 37)
@@ -203,8 +215,9 @@ def ecef_to_llh(x: ArrayLike, y: ArrayLike, z: ArrayLike, *, tol: float = 1e-12,
     ------
     ValueError
         If ``unit`` is invalid, the iteration does not converge in 20 updates,
-        or the point is below the supported height domain
-        (``h < -1e5`` m, with a 1 mm allowance for rounding).
+        the point is below the supported height domain
+        (``h < -1e5`` m, with a 1 mm allowance for rounding), or a coordinate
+        is NaN or larger than 1e100 m in magnitude (the squares of the iteration would overflow).
 
     Notes
     -----

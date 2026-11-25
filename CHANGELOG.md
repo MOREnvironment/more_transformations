@@ -17,6 +17,9 @@ returned value of an accepted input changes.
   vectors, where it returned an arbitrary rotation: the gap between the two largest eigenvalues of the K-matrix
   (Shuster and Oh 1981), `2 (s2 + s3)`, is at most `16 eps` times the largest eigenvalue. No value of an accepted
   input changes.
+- `ecef.ecef_to_llh` raises `ValueError`, not `OverflowError`, for a coordinate above 1e100 m in magnitude (the squares
+  overflowed above about 1.3e154 m); NaN and infinite coordinates are refused by the same test. No value of an
+  accepted input changes.
 
 ## 1.0.0 (2026-11-25)
 

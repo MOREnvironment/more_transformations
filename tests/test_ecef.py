@@ -60,6 +60,15 @@ def test_ecef_to_llh_returns_a_preimage_at_the_centre_and_on_the_axis():
     assert ecef.ecef_to_llh(0.0, 0.0, 7.0e6)[0] == 90.0
 
 
+def test_ecef_to_llh_raises_value_error_for_coordinates_that_would_overflow():
+    for xyz in ((1.4e154, 0.0, 0.0), (0.0, -1e200, 0.0), (1.0, 1.0, 1e150), (float("inf"), 0.0, 0.0), (float("nan"), 0.0, 0.0)):
+        with pytest.raises(ValueError, match="ecef_to_llh"):
+            ecef.ecef_to_llh(*xyz)
+    with pytest.raises(ValueError):  # one refused element refuses the batch
+        ecef.ecef_to_llh([6.4e6, 1e200], [0.0, 0.0], [0.0, 0.0])
+    np.testing.assert_allclose(ecef.ecef_to_llh(1e9, 0.0, 0.0)[2], 1e9 - 6378137.0, rtol=1e-12)  # far inside the bound
+
+
 def test_ecef_to_llh_rejects_a_point_outside_the_supported_height_domain():
     import casadi as ca
     from more_transformations.casadi import ecef as ecef_ca
