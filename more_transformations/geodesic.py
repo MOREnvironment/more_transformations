@@ -570,6 +570,17 @@ def _check_finite(v: float) -> None:
         raise ValueError(f"decimal degrees must be finite, got {v}")
 
 
+def _check_arguments(unit: str, **values: float) -> None:
+    """``ValueError`` naming the argument for a NaN or infinite value, or a latitude (a name starting with ``lat``)
+    beyond 90 degrees (pi / 2 radians) in magnitude."""
+    limit = 90.0 if unit == "deg" else math.pi / 2.0
+    for name, v in values.items():
+        if not math.isfinite(v):
+            raise ValueError(f"{name} must be finite, got {v}")
+        if name.startswith("lat") and abs(v) > limit:
+            raise ValueError(f"{name} must be within [-{limit:g}, {limit:g}] {unit}, got {v}")
+
+
 def _check_radius(radius: float) -> float:
     """The sphere radius as a float; ``TypeError`` for a non-number, ``ValueError`` unless positive and finite."""
     radius = _real_scalar(radius, "radius")
@@ -648,7 +659,10 @@ def decimal_to_dms(value: ArrayLike) -> tuple[Any, Any, Any]:
     -------
     degrees, minutes, seconds : float, int, float or numpy.ndarray, shape (N,)
         The sign is carried by the degrees, as a signed float (``-0.5`` gives
-        degrees ``-0.0``); minutes and seconds are magnitudes.
+        degrees ``-0.0``); minutes and seconds are magnitudes. The minutes are
+        taken with ``int()`` and the seconds are what is left, so a fraction of 59.99999999 minutes gives
+        59 minutes and 59.9999 seconds, never 60 minutes and 0 seconds: a value that rounds to
+        the next minute is not carried into it.
 
     Raises
     ------
@@ -815,7 +829,9 @@ def bearing_and_range(
     Raises
     ------
     ValueError
-        If ``model``, ``unit`` or ``wrap`` is invalid, or ``radius`` is not positive (``model="sphere"``).
+        If ``model``, ``unit`` or ``wrap`` is invalid, or ``radius`` is not positive (``model="sphere"``),
+        or a latitude, longitude, bearing or distance is NaN or infinite, or a latitude is beyond 90 degrees
+        in magnitude (the error names the argument; one refused element refuses the call).
     TypeError
         If an argument is not a number.
 
@@ -849,6 +865,7 @@ def bearing_and_range(
     radius = _check_radius(radius) if model == "sphere" else radius
 
     def one(la: float, lo: float, la0: float, lo0: float) -> tuple[float, float]:
+        _check_arguments(unit, lat=la, lon=lo, lat0=la0, lon0=lo0)
         d, bearing = _distance_and_bearing(la, lo, la0, lo0, model, radius, unit)
         if unit == "deg":
             bearing = float(wrap_0_360(math.degrees(bearing)))
@@ -896,7 +913,9 @@ def destination(
     Raises
     ------
     ValueError
-        If ``model`` or ``unit`` is invalid, or ``radius`` is not positive (``model="sphere"``).
+        If ``model`` or ``unit`` is invalid, or ``radius`` is not positive (``model="sphere"``),
+        or a latitude, longitude, bearing or distance is NaN or infinite, or ``lat0`` is beyond 90 degrees
+        in magnitude (the error names the argument; one refused element refuses the call).
     TypeError
         If an argument is not a number.
 
@@ -925,6 +944,7 @@ def destination(
     radius = _check_radius(radius) if model == "sphere" else radius
 
     def one(la0: float, lo0: float, brg: float, dist: float) -> tuple[float, float]:
+        _check_arguments(unit, lat0=la0, lon0=lo0, bearing=brg, distance=dist)
         lat2, lon2 = _destination(la0, lo0, _radians(brg, unit), dist, model, radius, unit)
         if unit == "rad":
             return math.radians(lat2), math.radians(lon2)

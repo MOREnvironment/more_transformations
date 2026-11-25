@@ -89,6 +89,32 @@ def test_sphere_radius_must_be_positive_in_both_backends():
             module.destination(0.0, 0.0, 0.0, 1.0, radius=object())
 
 
+def test_bearing_and_range_and_destination_refuse_non_finite_input_and_a_latitude_beyond_90_degrees():
+    import math
+
+    import pytest
+
+    nan, inf = float("nan"), float("inf")
+    for model in ("sphere", "wgs84"):
+        for name, bad in (("lat", nan), ("lat", 90.1), ("lat", -inf), ("lon", nan), ("lon", inf), ("lat0", 91.0), ("lon0", -inf)):
+            args = dict(lat=10.0, lon=20.0, lat0=30.0, lon0=40.0)
+            args[name] = bad
+            with pytest.raises(ValueError, match=name):
+                geodesic.bearing_and_range(args["lat"], args["lon"], args["lat0"], args["lon0"], model=model)
+        for name, bad in (("lat0", nan), ("lat0", -90.5), ("lon0", inf), ("bearing", nan), ("bearing", inf), ("distance", nan), ("distance", -inf)):
+            args = dict(lat0=10.0, lon0=20.0, bearing=30.0, distance=1000.0)
+            args[name] = bad
+            with pytest.raises(ValueError, match=name):
+                geodesic.destination(args["lat0"], args["lon0"], args["bearing"], args["distance"], model=model)
+        with pytest.raises(ValueError, match="lat"):  # a refused element refuses the batch
+            geodesic.bearing_and_range([10.0, 95.0], [0.0, 0.0], 0.0, 0.0, model=model)
+        with pytest.raises(ValueError, match="lat0"):  # the limit is pi / 2 in radians
+            geodesic.destination(math.pi / 2 + 1e-9, 0.0, 0.0, 1.0, model=model, unit="rad")
+        # the poles are accepted
+        assert geodesic.bearing_and_range(90.0, 0.0, -90.0, 0.0, model=model)[1] > 1.9e7
+        assert geodesic.destination(math.pi / 2, 0.0, 0.0, 1.0, model=model, unit="rad")[0] == pytest.approx(math.pi / 2 - 1e-7, abs=1e-6)
+
+
 def test_geodesic_functions_take_a_batch_of_points():
     lat, lon = np.array([63.4, 63.5, 64.0]), np.array([10.4, 10.9, 11.0])
     for model in ("sphere", "wgs84"):

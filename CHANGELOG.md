@@ -23,8 +23,14 @@ returned value of an accepted input changes.
 - `utm.from_llh` raises `ValueError` naming `lon` for a NaN or infinite longitude, with or without `zone`; it used to fail
   through `int(nan)` with an unrelated message, or, with a zone given, return NaN. A NaN or infinite latitude was
   already refused. No value of an accepted input changes.
+- `geodesic.bearing_and_range` and `geodesic.destination` raise `ValueError`, naming the argument, for a NaN or
+  infinite latitude, longitude, bearing or distance and for a latitude beyond 90 degrees (pi / 2 radians), in both
+  models. The sphere used to return NaN for a NaN input and raise from inside `math.sin` for an infinite one; WGS-84
+  returned NaN for a latitude above 90 degrees. No accepted value changes.
 
 ### Documented
+- `geodesic.decimal_to_dms`: the minutes come from `int()`, so a fraction of 59.99999999 minutes gives 59 minutes and
+  59.9999 seconds, never 60 minutes and 0 seconds. No behaviour change.
 - `utm.to_llh`: the domain of validity of Snyder's inverse series (round-trip error against the distance from the
   central meridian). Far outside the zone it returns meaningless latitudes without an error; that is unchanged.
 
