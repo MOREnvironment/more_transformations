@@ -115,7 +115,7 @@ def is_symmetric(M: ArrayLike, *, tol: float = 1e-10) -> bool | NDArray[np.bool_
     True
     """
     M = np.asarray(M)
-    if M.ndim < 2:
+    if M.ndim < 2 or M.shape[-1] != M.shape[-2]:  # a 1 x n matrix would broadcast against its n x 1 transpose
         raise ValueError(f"Matrix must be square, got {M.shape}")
     ok = np.all(np.isclose(M, np.swapaxes(M, -1, -2), atol=_tolerance(tol, "tol")), axis=(-2, -1))
     return bool(ok) if M.ndim == 2 else ok

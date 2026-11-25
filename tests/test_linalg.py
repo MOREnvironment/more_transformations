@@ -12,6 +12,13 @@ def test_safe_inverse_refuses_what_is_not_a_square_matrix():
             linalg.safe_inverse(bad)
 
 
+def test_is_symmetric_refuses_a_matrix_that_is_not_square():
+    for bad in (np.ones((1, 3)), np.ones((3, 1)), np.ones((2, 3)), np.ones((4, 1, 3))):
+        with pytest.raises(ValueError, match="square"):
+            linalg.is_symmetric(bad)
+    assert linalg.is_symmetric(np.ones((1, 1))) is True
+
+
 def test_linalg_checks_and_corrects_symmetry_and_definiteness():
     M = np.array([[2.0, 1e-3], [0.0, 1.0]])
 

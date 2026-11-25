@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1 (unreleased)
+
+Bug fixes. Each one makes a call refuse an input it used to answer wrongly or with the wrong exception; no
+returned value of an accepted input changes.
+
+### Fixed
+- `linalg.is_symmetric` raises `ValueError` for a non-square matrix, as documented. A 1 x n matrix used to
+  return a value, because NumPy broadcast it against its n x 1 transpose. No value changes.
+
 ## 1.0.0 (2026-11-25)
 
 The first stable API. It replaces the 0.x modules and classes; there is no
