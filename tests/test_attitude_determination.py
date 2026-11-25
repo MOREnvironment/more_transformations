@@ -6,6 +6,17 @@ from more_transformations.attitude_determination import AttitudeDetermination
 from more_transformations.magnetic import Magnetic
 
 
+def test_quest_refuses_a_collinear_vector_set_and_keeps_a_valid_one():
+    R = euler.R_bn(0.2, -0.1, 1.0)
+    V = np.array([[1.0, 2.0, -3.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
+    for W, V_ in ((R @ V, V), (R @ V, np.eye(3)), (np.eye(3), V), (np.zeros((3, 2)), np.eye(3)[:, :2])):
+        with pytest.raises(ValueError, match="collinear"):
+            attitude_determination.quest(W, V_)
+    V2 = np.array([[1.0, 0.0], [0.0, 1.0], [0.0, 0.0]])  # two vectors fix the rotation
+    R_est, _ = attitude_determination.quest(R @ V2, V2)
+    np.testing.assert_allclose(R_est, R, atol=1e-12)
+
+
 def test_quest_recovers_a_known_rotation_from_noise_free_vectors():
     R = euler.R_bn(0.2, -0.1, 1.0)
     V = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 1.0, 1.0]]).T

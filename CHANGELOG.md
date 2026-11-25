@@ -13,6 +13,10 @@ returned value of an accepted input changes.
 - `attitude_determination.pitch_heading_from_baseline` raises `ValueError` for a `b_body` along the body y axis to
   rounding, not only when its x and z components are exactly 0: `hypot(bx, bz) <= 16 eps |b_body|`. Beyond it the
   pitch and heading were rounding noise. No value of an accepted input changes.
+- `attitude_determination.quest` (and `pose_from_markers`, which calls it) raises `ValueError` for collinear or zero
+  vectors, where it returned an arbitrary rotation: the gap between the two largest eigenvalues of the K-matrix
+  (Shuster and Oh 1981), `2 (s2 + s3)`, is at most `16 eps` times the largest eigenvalue. No value of an accepted
+  input changes.
 
 ## 1.0.0 (2026-11-25)
 

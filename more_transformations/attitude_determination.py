@@ -89,7 +89,9 @@ def quest(W: ArrayLike, V: ArrayLike) -> tuple[NDArray[np.float64], NDArray[np.f
     Raises
     ------
     ValueError
-        If ``W`` is not 3 x N, ``V`` does not match it, or ``N < 2``.
+        If ``W`` is not 3 x N, ``V`` does not match it, ``N < 2``, or the vectors of ``W`` or of ``V`` are
+        collinear (or zero): the gap between the two largest eigenvalues of the K-matrix, ``2 (s2 + s3)`` in the
+        singular values of ``W V^T / N``, is at most ``16 eps`` times the largest eigenvalue.
 
     References
     ----------
@@ -128,7 +130,16 @@ def quest(W: ArrayLike, V: ArrayLike) -> tuple[NDArray[np.float64], NDArray[np.f
     K[3, 3] = rho
 
     # eigenvector of the largest eigenvalue (K is symmetric; eigh sorts ascending)
-    _, E = np.linalg.eigh(K)
+    lam, E = np.linalg.eigh(K)
+    # Collinear sets (Shuster and Oh 1981). With the weights summing to 1, the singular values s1 >= s2 >= s3 of B
+    # and s3' = sign(det B) s3, the eigenvalues of K are s1+s2+s3', s1-s2-s3', -s1+s2-s3', -s1-s2+s3'. The gap
+    # between the largest two is 2 (s2 + s3'); it is 0 exactly when B has rank 1, i.e. when the W or the V vectors
+    # are collinear, and then the maximiser of the quadratic form q^T K q is a whole plane of quaternions, so the
+    # rotation is not determined. K carries a rounding error of eps |K| (|K| = lam_max, of the size of the weight
+    # sum times the vector lengths), and eigh adds a few more eps |K|, so a gap of at most 16 eps lam_max is
+    # indistinguishable from 0. Zero vectors give lam_max = 0 and are refused by the same test.
+    if lam[-1] - lam[-2] <= 16.0 * np.finfo(np.float64).eps * np.max(np.abs(lam)):
+        raise ValueError("The vectors are collinear (in W or in V): the rotation is not determined")
     qq = E[:, -1]
     qq = qq / np.linalg.norm(qq)
 
