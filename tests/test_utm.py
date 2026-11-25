@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from more_transformations import utm
 from more_transformations.utm import UTM
@@ -81,3 +82,17 @@ def test_utm_functions_take_a_batch_of_points():
     assert zone.dtype.kind == "i" and north.dtype == bool
     np.testing.assert_allclose(utm.to_llh(northing, easting, zone, north), (lat, lon), atol=1e-8)
     assert utm.distance(northing, easting, zone[0], north[0], northing[0], easting[0], zone[0], north[0])[0] == 0.0
+
+
+def test_from_llh_refuses_a_non_finite_longitude_with_or_without_a_zone_and_a_non_finite_latitude():
+    for bad in (float("nan"), float("inf"), -float("inf")):
+        for zone in (None, 32):
+            with pytest.raises(ValueError, match="lon"):
+                utm.from_llh(63.4, bad, zone=zone)
+        with pytest.raises(ValueError, match="lon"):
+            utm.from_llh(np.radians(63.4), bad, unit="rad")
+        with pytest.raises(ValueError, match="lon"):  # one refused element refuses the batch
+            utm.from_llh([63.4, 63.4], [10.4, bad])
+        with pytest.raises(ValueError, match="atitude"):
+            utm.from_llh(bad, 10.4)
+    assert utm.from_llh(63.4, 10.4, zone=32)[2] == 32

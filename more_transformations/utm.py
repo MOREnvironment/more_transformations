@@ -42,6 +42,7 @@ References
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import numpy as np
@@ -83,7 +84,9 @@ def _from_llh_one(lat: float, lon: float, unit: str, zone: int | None) -> tuple[
     """`from_llh` for one point."""
     if unit == "rad":
         lat, lon = float(np.degrees(lat)), float(np.degrees(lon))
-    if not -80.0 <= lat <= 84.0:  # UTM domain (Snyder 1987, p. 57)
+    if not math.isfinite(lon):  # int(nan) would fail below with an unrelated message, and a given zone would return NaN
+        raise ValueError(f"lon must be finite, got {lon}")
+    if not -80.0 <= lat <= 84.0:  # UTM domain (Snyder 1987, p. 57); False for a NaN lat too
         raise ValueError(f"Latitude {lat} outside UTM domain [-80, 84] deg")
 
     lon = float(ssa_deg(lon))  # to (-180, 180]; 180 becomes -180 below
@@ -156,8 +159,8 @@ def from_llh(
     Raises
     ------
     ValueError
-        If ``unit`` is invalid, the latitude is outside [-80, 84] degrees, or
-        ``zone`` is outside 1 to 60.
+        If ``unit`` is invalid, ``lon`` is NaN or infinite (the error names ``lon``), the latitude is
+        NaN, infinite or outside [-80, 84] degrees, or ``zone`` is outside 1 to 60.
 
     References
     ----------
@@ -249,6 +252,19 @@ def to_llh(
     ------
     ValueError
         If ``unit`` is invalid or ``zone`` is outside 1 to 60.
+
+    Notes
+    -----
+    Domain of validity. The inverse is Snyder's series (eqs. 8-17 to 8-25), truncated after the terms in
+    ``D^6`` with ``D = x / (N1 k0)``, the easting offset from the central meridian in units of the radius of
+    curvature, so its error grows with a high power of the distance from the central meridian. Inside the zone
+    (3 degrees of longitude either side of the central meridian) the round trip with `from_llh`, whose series
+    is truncated alike, closes to better than 1 mm between the Equator and 80 N. At 6 degrees it is about
+    5 cm at 63 N, at 9 degrees about 1 m, at 20 degrees up to 250 m, and at 45 degrees up to 200 km;
+    much farther out the series diverges and returns meaningless latitudes (a forced zone about 150 degrees
+    from the point gives latitudes of order 1e8 degrees). No error is raised for such input: keep
+    the zone to the one the coordinates were made in. Refusing it would change the result for
+    coordinates the caller may already rely on, so this is documented only.
 
     References
     ----------

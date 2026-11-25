@@ -20,6 +20,13 @@ returned value of an accepted input changes.
 - `ecef.ecef_to_llh` raises `ValueError`, not `OverflowError`, for a coordinate above 1e100 m in magnitude (the squares
   overflowed above about 1.3e154 m); NaN and infinite coordinates are refused by the same test. No value of an
   accepted input changes.
+- `utm.from_llh` raises `ValueError` naming `lon` for a NaN or infinite longitude, with or without `zone`; it used to fail
+  through `int(nan)` with an unrelated message, or, with a zone given, return NaN. A NaN or infinite latitude was
+  already refused. No value of an accepted input changes.
+
+### Documented
+- `utm.to_llh`: the domain of validity of Snyder's inverse series (round-trip error against the distance from the
+  central meridian). Far outside the zone it returns meaningless latitudes without an error; that is unchanged.
 
 ## 1.0.0 (2026-11-25)
 
