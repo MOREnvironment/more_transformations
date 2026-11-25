@@ -22,7 +22,6 @@ from numpy.typing import ArrayLike, NDArray
 
 from more_transformations._shapes import as_float as _as_float
 from more_transformations._shapes import flag as _flag
-from more_transformations._shapes import finite_scalar as _real_scalar
 from more_transformations._shapes import tolerance as _tolerance
 from more_transformations._shapes import text as _text
 
@@ -260,7 +259,7 @@ def safe_inverse(M: ArrayLike, *, rcond: float = 1e-12) -> NDArray[np.float64]:
     M : array_like, shape (n, n) or (N, n, n)
         Square matrix.
     rcond : float, optional
-        Cut-off of small singular values in the pseudo-inverse.
+        Cut-off of small singular values in the pseudo-inverse, finite and >= 0; 0 keeps every singular value.
 
     Returns
     -------
@@ -270,7 +269,7 @@ def safe_inverse(M: ArrayLike, *, rcond: float = 1e-12) -> NDArray[np.float64]:
     Raises
     ------
     ValueError
-        If ``M`` is not a square matrix or a batch of square matrices.
+        If ``M`` is not a square matrix or a batch of square matrices, or ``rcond`` is negative or not finite.
     numpy.linalg.LinAlgError
         If the singular value decomposition of the pseudo-inverse does not
         converge.
@@ -285,7 +284,7 @@ def safe_inverse(M: ArrayLike, *, rcond: float = 1e-12) -> NDArray[np.float64]:
     array([[1., 0.],
            [0., 0.]])
     """
-    rcond = _real_scalar(rcond, "rcond")
+    rcond = _tolerance(rcond, "rcond")
     M = np.asarray(M)
     if M.ndim < 2 or M.shape[-1] != M.shape[-2]:
         raise ValueError(f"Matrix must be square, got {M.shape}")

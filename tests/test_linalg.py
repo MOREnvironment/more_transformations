@@ -19,6 +19,15 @@ def test_is_symmetric_refuses_a_matrix_that_is_not_square():
     assert linalg.is_symmetric(np.ones((1, 1))) is True
 
 
+def test_safe_inverse_refuses_a_negative_or_non_finite_rcond_and_allows_zero():
+    for bad in (-1e-12, float("nan"), float("inf"), -float("inf")):
+        with pytest.raises(ValueError, match="rcond"):
+            linalg.safe_inverse(np.eye(2), rcond=bad)
+    singular = np.array([[1.0, 0.0], [0.0, 0.0]])
+    np.testing.assert_array_equal(linalg.safe_inverse(singular, rcond=0.0), singular)
+    np.testing.assert_allclose(linalg.safe_inverse(np.diag([2.0, 4.0]), rcond=0.0), np.diag([0.5, 0.25]))
+
+
 def test_linalg_checks_and_corrects_symmetry_and_definiteness():
     M = np.array([[2.0, 1e-3], [0.0, 1.0]])
 

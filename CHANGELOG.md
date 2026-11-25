@@ -8,6 +8,8 @@ returned value of an accepted input changes.
 ### Fixed
 - `linalg.is_symmetric` raises `ValueError` for a non-square matrix, as documented. A 1 x n matrix used to
   return a value, because NumPy broadcast it against its n x 1 transpose. No value changes.
+- `linalg.safe_inverse` raises `ValueError` for a negative `rcond` (a non-finite one was already refused); `rcond = 0` stays allowed (plain
+  pseudo-inverse). No value changes.
 
 ## 1.0.0 (2026-11-25)
 
