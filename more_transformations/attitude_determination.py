@@ -435,8 +435,8 @@ def pitch_heading_from_baseline(b_ned: ArrayLike, b_body: ArrayLike) -> tuple[Fl
     Raises
     ------
     ValueError
-        If an argument does not have three components on its last axis, or ``b_body`` lies along the body y axis
-        (the pitch is then not determined).
+        If an argument does not have three components on its last axis, or ``b_body`` lies along the body y axis, or
+        within ``16 eps |b_body|`` of it in ``hypot(bx, bz)`` (the pitch is then not determined, or only rounding noise).
     TypeError
         If an argument is not a number or a sequence of numbers.
 
@@ -467,8 +467,13 @@ def pitch_heading_from_baseline(b_ned: ArrayLike, b_body: ArrayLike) -> tuple[Fl
     bb = vector_batch(b_body, 3, "b_body")
     bx, by, bz = bb[..., 0], bb[..., 1], bb[..., 2]
     r = np.hypot(bx, bz)
-    if np.any(r == 0.0):
-        raise ValueError("b_body lies along the body y axis: the pitch is not determined")
+    # Conditioning of a = atan2(bz, bx): da = (bx dbz - bz dbx) / r^2, so a component error of
+    # eps |b| (the rounding a baseline carries from the product that made it) moves a by up to
+    # eps |b| / r. Once r <= 16 eps |b| (16 = a few ulp of that product) the error of a is of the order of a
+    # radian, so a, and with it theta and psi, are rounding noise. The test is relative to the baseline norm;
+    # it also covers r = 0 and b_body = 0.
+    if np.any(r <= 16.0 * np.finfo(np.float64).eps * np.linalg.norm(bb, axis=-1)):
+        raise ValueError("b_body lies along the body y axis (to rounding): the pitch is not determined")
     a = np.arctan2(bz, bx)
     s = np.arcsin(np.clip(bn[..., 2] / r, -1.0, 1.0))
     th1, th2 = ssa(a - s), ssa(a - np.pi + s)

@@ -10,6 +10,9 @@ returned value of an accepted input changes.
   return a value, because NumPy broadcast it against its n x 1 transpose. No value changes.
 - `linalg.safe_inverse` raises `ValueError` for a negative `rcond` (a non-finite one was already refused); `rcond = 0` stays allowed (plain
   pseudo-inverse). No value changes.
+- `attitude_determination.pitch_heading_from_baseline` raises `ValueError` for a `b_body` along the body y axis to
+  rounding, not only when its x and z components are exactly 0: `hypot(bx, bz) <= 16 eps |b_body|`. Beyond it the
+  pitch and heading were rounding noise. No value of an accepted input changes.
 
 ## 1.0.0 (2026-11-25)
 

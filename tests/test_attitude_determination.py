@@ -76,3 +76,21 @@ def test_heading_pitch_from_baseline_recovers_a_constructed_attitude():
     assert (t, p) == (0.0, np.pi / 2)
     with pytest.raises(ValueError):
         attitude_determination.pitch_heading_from_baseline([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+
+
+def test_pitch_heading_from_baseline_refuses_a_baseline_along_y_to_rounding_but_not_a_near_one():
+    ad = attitude_determination
+    # x and z components of rounding size (here 1e-16 and 2e-16 against 5): residue, not a direction
+    b_body = np.array([1e-16, 5.0, -2e-16])
+    with pytest.raises(ValueError, match="y axis"):
+        ad.pitch_heading_from_baseline([1.0, 2.0, 3.0], b_body)
+    with pytest.raises(ValueError, match="y axis"):  # one refused element refuses the batch
+        ad.pitch_heading_from_baseline(np.ones((2, 3)), np.array([[2.0, 0.4, -0.1], b_body]))
+    with pytest.raises(ValueError, match="y axis"):
+        ad.pitch_heading_from_baseline([1.0, 0.0, 0.0], [0.0, 0.0, 0.0])
+    # a baseline only 1e-8 of its length off the y axis is accepted: the angles are ~1e-8 accurate, not noise
+    theta, psi = -0.3, 2.9
+    b_body = np.array([1e-8, 5.0, 2e-8])
+    b_ned = euler.R_bn(0.0, theta, psi) @ b_body
+    t, p = ad.pitch_heading_from_baseline(b_ned, b_body)
+    assert np.isfinite(t) and np.isfinite(p)
