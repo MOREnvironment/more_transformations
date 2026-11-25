@@ -1,0 +1,218 @@
+# Changelog
+
+## 1.0.0 (2026-11-25)
+
+The first stable API. It replaces the 0.x modules and classes; there is no
+compatibility layer. The name table from 0.x is in `docs/migration.rst`.
+
+### Added
+- `pose` (class `Pose`), NumPy and CasADi: `compose`, `invert`, `transform_point`
+  (also the sensor lever arm), `interpolate`, `exp` and `log` of a pose `(p, R)`;
+  `to_matrix` and `from_matrix` between a pose and its 4 x 4 homogeneous matrix
+  (`from_matrix` raises `ValueError` for a last row other than `[0, 0, 0, 1]` or a
+  block that is not a rotation); `adjoint`, the 6 x 6 adjoint for twists `[v; omega]`,
+  with the wrench form `adjoint(*invert(p, R)).T`.
+- `linalg.transform_covariance(P, T)`: `T P T^T`, symmetrised.
+- `quaternion.angle_between`, `error`, `to_double_gibbs` and `omega_matrix`.
+- `euler.R_bn_jacobian`, `R_nb_jacobian`, `T_euler_jacobian` and `relative_velocity`.
+- `angles.flow_angles`, `from_flow_angles`, `azimuth_elevation`,
+  `from_azimuth_elevation`, `path_error` and `destination`.
+- `ecef.geocentric_latitude`, `attitude_determination.tilt_compensated_heading` and
+  `pitch_heading_from_baseline`, and the constant `constants.KNOT`.
+- The keyword `wrap="signed" | "positive"` on `angles.course_of`, `angles.bearing_and_range`,
+  `ecef.bearing_and_range` and `geodesic.bearing_and_range`. Every bearing function
+  returns (-180, 180] degrees or (-pi, pi] radians by default, and `wrap="positive"` gives
+  [0, 360) degrees or [0, 2 pi) radians.
+
+### Changed
+- `quaternion.to_euler` raises `ValueError` for `|q| < 1e-15`, as its docstring and
+  the other quaternion functions do, where it returned angles or NaN.
+- `GRAVITY_K` is the WGS-84 Somigliana constant 0.00193185265241 (NIMA TR8350.2,
+  Table 3.4); it was 0.001931850400. `ecef.gravity` changes by at most 2.2e-8 m/s^2
+  (largest at the poles, where it now equals the WGS-84 polar gravity 9.8321849378).
+- Module functions are the implementation, with one namespace class per module:
+  `angles`, `rotations`, `euler`, `quaternion`, `ecef`, `flat_earth`, `frames`,
+  `rigid_body`, `attitude_determination`, `geodesic`, `utm`, `magnetic`,
+  `linalg`. A namespace class holds exactly the names in its module's `__all__`.
+- One name per operation; latitude before longitude and a point before its
+  reference everywhere; `unit` keyword-only and, in the geodetic modules, applied
+  to every angle including bearings and the declination; options keyword-only.
+- The CasADi layer is `more_transformations.casadi`, with the same module and
+  function names and signatures as the numpy layer except the differences listed
+  in `docs/casadi.rst`. The parameter tools are `more_transformations.casadi.parameters`.
+- Every `tol` option (`linalg.is_symmetric`, `ensure_symmetric`, `is_positive_definite`,
+  `rotations.vex`, `normalize`, `ecef.ecef_to_llh`, `ned_to_llh`, `enu_to_llh`, CasADi
+  `rotations.vex` and `normalize`, and `symmetry_tolerance` of `casadi.parameters.check_symmetric_positive_definite`)
+  must be finite and >= 0, else `ValueError` naming `tol`. `linalg.ensure_symmetric`
+  returns a matrix whose asymmetry is at most `tol` unchanged, so an exactly symmetric
+  matrix passes at `tol=0` without a warning.
+- `geoid.undulation` reduces a radian longitude modulo 2 pi before converting to degrees,
+  so the largest floats give a finite value.
+- `J_body_to_eta` returns J only; `linalg.is_positive_definite` returns `bool`
+  for one matrix.
+- Every public NumPy function takes one input or a batch, with the components on
+  the last axis: a vector is (3,) or (N, 3), a quaternion (4,) or (N, 4), a
+  6-vector (6,) or (N, 6), a matrix (3, 3) or (N, 3, 3); scalar arguments are ()
+  or (N,) and broadcast. A single input gives the single-shaped result, bit for
+  bit as before; a function that returns several scalars returns a tuple of (N,)
+  arrays. `ecef.llh_to_ecef` and `flat_earth.llh_to_ned` return (N, 3) for a
+  batch, no longer (3, N). `quaternion.mean`, `angles.circular_mean`,
+  `attitude_determination.quest` and `pose_from_markers` solve one problem from
+  many samples and `magnetic.decimal_year` takes one date, so each takes one
+  problem per call. Every data argument broadcasts to the common batch shape
+  and every element of a returned tuple has that shape, also when it does not
+  depend on the varying argument; `attitude_determination.roll_pitch_yaw_static`
+  takes one magnetometer reading for a batch of specific forces, or the reverse.
+- A keyword option that is one number, flag or name (`gamma`, `step`, `every`,
+  `tol`, `rcond`, `iterations`, `declination`, `radius`, `inplace`, `warn`, the
+  `Parameter` flags, `symmetry_tolerance`, an output name) is checked before any
+  computation: a positive integer, a finite number, a `bool` or a `str`, with
+  `ValueError` or `TypeError` otherwise. `geodesic.decimal_to_dms` and
+  `decimal_to_dm` raise `ValueError` for infinity and NaN.
+- `euler.T_euler_jacobian` differentiates the expression `T_euler` evaluates:
+  inside the `|cos(theta)| <= 1e-12` band its `theta` column is the derivative
+  with the constant denominator.
+- `angles.flow_angles` returns an angle of attack of 0 for a zero velocity, of
+  either sign of zero.
+- `quaternion.to_euler` is annotated as scalar or array per element, and the
+  integration steps accept an array `dt`.
+- The SO(3) tools are in `rotations`: `euler.so3_exp` is
+  `rotations.from_rotation_vector`, `euler.so3_log` is
+  `rotations.to_rotation_vector`, `euler.angle_axis` is `rotations.angle_axis`
+  and `euler.normalize_R` is `rotations.normalize`, in NumPy and CasADi, with
+  batch forms.
+- `numpy`, `casadi` and `numba` are required dependencies. `import more_transformations`
+  loads neither `casadi` nor `numba`; Numba is registered through its
+  `numba_extensions` entry point.
+- The distribution is named `more-transformations`.
+- The kernel modules are named after the module they serve: `kernels.rotations`,
+  `kernels.angles`, `kernels.euler`, `kernels.ecef`. The public import stays
+  `from more_transformations.kernels import <name>`.
+- `R_NED_ENU` and `R_FRD_FLU` are read-only.
+- `magnetic.decimal_year` raises `TypeError` for an unsupported type;
+  `linalg.safe_inverse` raises `ValueError` for input that is not a square matrix or a stack of them.
+- `angles.bearing_and_range(p, p0)` takes the point first and the reference
+  second, numpy and CasADi.
+- `casadi.parameters.symbols(..., *, kind)` and
+  `check_symmetric_positive_definite(..., *, symmetry_tolerance)` take their option
+  by keyword; the module declares `__all__`.
+- `HEIGHT_MIN` is in `constants`; `ecef` no longer exports it.
+- `geodesic` with `model="wgs84"` and `magnetic.declination` are computed in the
+  library, with no `pyproj` and no `pygeomag`.
+- The bearing and the range between coincident points are 0, for both models and
+  both backends; coincident means the same latitude and the same longitude modulo
+  360 degrees, or both at the same pole whatever the longitude.
+- `quaternion.slerp` is exactly `q1 (q1* x q2)^t` for every real `t`, with no
+  fallback to linear interpolation, so extrapolation near the identity is exact.
+- Every public function raises `ValueError` or `TypeError` for an invalid shape,
+  value or type, numpy and CasADi, symbolic arguments included; a sphere radius
+  that is not positive raises `ValueError`.
+- `Parameter(...)`: `minimum_exclusive`, `maximum_exclusive` and `source_kind` are
+  keyword-only; `kernels.euler.GIMBAL_TOL` is private.
+
+### Removed
+- Every 0.x module, class and function, the deprecation helpers, and the
+  `more_transformations.more_casadi_transformations` package.
+- The `casadi`, `numba`, `all`, `geodesy` and `magnetic` extras.
+- `kernels.T_euler_batch` and `kernels.T_euler_inv_batch`; use `euler.T_euler`
+  and `euler.T_euler_inv` with arrays.
+
+### Added
+- `magnetic.field_ned(lat, lon, h=0.0, *, date=None, high_resolution=False, unit="deg")`
+  returns the main field in NED [nT] with the declination and the inclination,
+  from the WMM2025 report equations; `declination` is its second result.
+- `geoid.undulation(lat, lon, *, unit="deg")` (class `Geoid`): the EGM96 geoid undulation `N` in metres,
+  bilinear on the 15-arc-minute grid of the package data (loaded on first use, about 0.7 MB), for
+  `h = H + N` between a height above mean sea level and one above the WGS-84 ellipsoid. NumPy only, no CasADi form.
+- Documentation in `docs/` (Sphinx), `CITATION.cff`, `CONTRIBUTING.md`.
+- CI builds the wheel and runs the tests against the installed package and
+  compiles every kernel with Numba.
+
+## 0.6.0 (2026-11-21)
+
+### Added
+- `FrameConventions`: batched `(N, 3)` NED↔ENU and FRD↔FLU swaps; quaternion
+  order helpers between `(w, x, y, z)` and ROS `(x, y, z, w)`; `to_frame` /
+  `from_frame` with a frame parameter `"NED"` or `"ENU"` (any case) for world
+  and body vectors, rotations and quaternions.
+- `LocalGeodesy.llh_to_enu` / `enu_to_llh` and
+  `ECEFFlatEarthTransforms.llh_to_flat_enu` / `flat_enu_to_llh`.
+- `kernels.course_of`, `kernels.bearing_range`;
+  `MatrixTransforms.course_of` / `bearing_and_range` (frame `"NED"` or
+  `"ENU"`). A zero vector has course 0.
+- `MatrixTransforms.circular_mean` (weighted; scale-free in the weights; 0 for
+  a zero resultant).
+- numpy `MatrixTransforms.Rzyx_row3`.
+
+## 0.5.1 (2026-11-21)
+
+### Fixed
+- Euler angles from a rotation or quaternion at and near pitch ±90°: pitch from
+  `atan2(-R31, sqrt(R32² + R33²))`, gimbal case `φ = 0`, `ψ = atan2(-R12, R22)`.
+  One implementation for `euler_from_R_bn` and `quaternion_to_euler(_fossen)`.
+- Longitude difference across ±180° in `llh_to_flat` and in UTM forward and inverse.
+- `ecef_to_llh` at the Earth centre returns `(0, 0, -a)`. The numpy version
+  raises `ValueError` below its height domain (-1e5 m) or without convergence;
+  the domain is -1e5 m to 1e9 m, and results above it are returned without the
+  guarantee.
+- Angle wraps reduce the original angle before the period correction, so large
+  angles keep their remainder.
+- CasADi `dms_to_decimal` treats `-0.0` degrees as negative; CasADi `floor_mod`
+  takes the sign of the modulus.
+- `convert_vec` and `convert_vec_quat` (numpy and CasADi) read `"body"`/`"ned"` in
+  any case; before, any other spelling than lowercase rotated the wrong way. Other
+  names raise `ValueError`. numpy `T_euler` and `T_euler_inv` raise for an unknown
+  `mode`.
+
+### Changed
+- WGS-84 `b`, `e²`, `e'²` derived from the defining `a` and `1/f`; normal gravity
+  and the meridian radius use `WGS84_E2`.
+- CasADi `ecef_to_llh` default `iterations` is 4.
+- Packaging: `pyproject.toml` (setuptools, setuptools-scm); the version comes from
+  the git tag; `py.typed`; extra `numba`. `setup.py` removed.
+
+### Added
+- `kernels.ssa_deg`, `wrap_0_2pi`, `wrap_0_360`, `euler_from_R_entries`,
+  `prime_vertical_radius`; CasADi `wrap_pm_180`, `wrap_0_2pi`, `wrap_0_360`.
+
+### Known limits
+- The normal-gravity constants `GRAVITY_EQUATOR` and `GRAVITY_K` were not yet
+  checked against the WGS-84 definition (NIMA TR8350.2).
+
+## 0.5.0
+- Angles wrap to `(-π, π]` everywhere (π included, -π maps to π).
+- `more_transformations.kernels`: compile-ready plain functions; the class
+  methods are built from them.
+- `mode` accepts only `"fossen"`; other values raise `ValueError`.
+
+## 0.4.6
+- `UTM.from_wgs84(..., zone=...)` forces the zone.
+
+## 0.4.5
+- `magnetic_declination(..., high_resolution=True)`: WMMHR-2025; `pygeomag>=1.1`.
+
+## 0.4.4
+- `QuatNEDBodyTransforms.from_rotation_vector`, `to_rotation_vector`,
+  `from_double_gibbs_vector`.
+
+## 0.4.3
+- `ECEFNEDtransform.earth_rate_ned`.
+
+## 0.4.2
+- `MatrixTransforms.unwrap_angle`.
+
+## 0.4.1
+- Batched rotations: `R_bn_batch`, `Rx_batch`, `Ry_batch`, `Rz_batch`, `Rzyx_batch`.
+
+## 0.4.0
+- `rigid_body_transforms`, `frame_conventions`; quaternion `slerp`,
+  `mean_quaternion`, `q_between_vectors`.
+
+## 0.3.0
+- `local_geodesy`, `utm`, `magnetic`, DMS conversions in `geo_utils`.
+- Fixed: `ecef_to_ned_matrix` returned the transpose (NED → ECEF).
+
+## 0.2.0
+- `MatrixTransforms.vex`, `so3_log`, `angle_axis`, `q_from_R`, `attitude_determination`.
+- Fixed: `MatrixTransforms.Rzyx` computed `Rx(ψ)Ry(θ)Rz(φ)`.
+- `MatrixTransforms.Rx/Ry/Rz` take radians.

@@ -1,0 +1,79 @@
+[build-system]
+requires = ["setuptools>=77", "setuptools-scm>=8"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "more-transformations"
+dynamic = ["version"]  # from the git tag (setuptools-scm)
+description = "Coordinate frame and attitude transformations for marine robotics (Fossen conventions)"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Enio Krizman" }]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "casadi>=3.5.5", "numba>=0.59"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+docs = [
+    "sphinx>=7",
+    "numpydoc>=1.6",
+    "furo>=2024.1.29",
+]
+dev = [
+    "pytest>=7",
+    "ruff>=0.5",
+    "mypy>=1.8",
+    "build",
+    "twine",
+]
+
+[project.entry-points.numba_extensions]
+init = "more_transformations.kernels._numba:register"
+
+[project.urls]
+Documentation = "https://morenvironment.github.io/more_transformations/"
+Source = "https://github.com/MOREnvironment/more_transformations"
+Changelog = "https://github.com/MOREnvironment/more_transformations/blob/main/CHANGELOG.md"
+
+[tool.setuptools.packages.find]
+include = ["more_transformations*"]
+
+[tool.setuptools.package-data]
+more_transformations = ["py.typed", "data/*.COF", "data/*.npz", "data/README"]
+
+[tool.setuptools_scm]
+version_file = "more_transformations/_version.py"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["more_transformations/_version.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+# The pep8-naming rules (N) are not selected: R_bn, T_euler, Rx and the like are
+# the textbook names of the matrices.
+
+[tool.mypy]
+python_version = "3.10"
+files = ["more_transformations"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unused_configs = true
+no_implicit_optional = true
+strict_equality = true
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_calls = true
+disallow_any_generics = true
+disallow_subclassing_any = true

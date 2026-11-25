@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.venv/
+venv/
+
+# Build
+build/
+dist/
+more_transformations/_version.py
+
+# Tests and tools
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Documentation
+docs/_build/
+docs/generated/
+docs/generated_casadi/
+
+# Editors
+.idea/
+.vscode/
+*.swp

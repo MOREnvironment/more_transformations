@@ -1,0 +1,8 @@
+{
+    "Library": "more_transformations",
+    "Id": "8b45b66d-3b9f-4492-aacf-037f05271f1d",
+    "Version": "1.0.0",
+    "Dependencies": [],
+    "RosDependencies": [],
+    "Install": ["numpy", "casadi", "numba"]
+}
