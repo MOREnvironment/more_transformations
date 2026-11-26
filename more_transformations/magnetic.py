@@ -60,7 +60,8 @@ References
 from __future__ import annotations
 
 import math
-from datetime import date as _Date, datetime as _Datetime
+from calendar import isleap as _isleap
+from datetime import date as _Date, datetime as _Datetime, timezone as _timezone
 from functools import lru_cache
 from importlib import resources
 from typing import TYPE_CHECKING, Any, NamedTuple, Union, cast
@@ -226,12 +227,14 @@ def decimal_year(when: DateLike = None) -> float:
     ----------
     when : datetime.date, datetime.datetime, float or None, optional
         A date or datetime, or a decimal year, which is passed through.
-        ``None`` means today.
+        ``None`` means today's date in UTC (the WMM time scale is UTC, so the local date, which can be a day
+        ahead or behind, is not used).
 
     Returns
     -------
     float
-        ``year + (day of year - 1) / days in year``.
+        ``year + (day of year - 1) / days in year``, with 365 or 366 days from the Gregorian leap-year rule,
+        so every date of year 1 to 9999 is accepted.
 
     Raises
     ------
@@ -248,7 +251,7 @@ def decimal_year(when: DateLike = None) -> float:
     2026.25
     """
     if when is None:
-        when = _Date.today()
+        when = _Datetime.now(_timezone.utc).date()  # WMM dates are UTC; date.today() is the local date
     if isinstance(when, (int, float)):
         return float(when)
     if not isinstance(when, _Date):  # a datetime is a date
@@ -256,8 +259,8 @@ def decimal_year(when: DateLike = None) -> float:
     if isinstance(when, _Datetime):
         when = when.date()
     year_start = _Date(when.year, 1, 1).toordinal()
-    year_end = _Date(when.year + 1, 1, 1).toordinal()
-    return when.year + (when.toordinal() - year_start) / (year_end - year_start)
+    days_in_year = 366 if _isleap(when.year) else 365  # not date(year + 1, 1, 1), which does not exist in 9999
+    return when.year + (when.toordinal() - year_start) / days_in_year
 
 
 def _select_model(t: float, high_resolution: bool) -> _Model:

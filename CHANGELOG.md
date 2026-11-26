@@ -27,6 +27,11 @@ returned value of an accepted input changes.
   infinite latitude, longitude, bearing or distance and for a latitude beyond 90 degrees (pi / 2 radians), in both
   models. The sphere used to return NaN for a NaN input and raise from inside `math.sin` for an infinite one; WGS-84
   returned NaN for a latitude above 90 degrees. No accepted value changes.
+- `magnetic.decimal_year(None)` takes today's date in UTC, the WMM time scale, not the local date; the result differs
+  by at most one day, 0.0027 yr. The field changes by at most 0.6 nT (0.16 nT at 80 N) and the declination by at
+  most 0.03 degrees (0.0014 degrees at 80 N, 0.0007 degrees at 63 N) for that day, the largest values on a 5-degree
+  grid up to 85 N. Any date in year 9999 raised `ValueError` by accident, from `date(10000, 1, 1)`; the length of the year
+  now comes from the leap-year rule and every date is accepted. Dates given explicitly give the same values as before.
 
 ### Documented
 - `geodesic.decimal_to_dms`: the minutes come from `int()`, so a fraction of 59.99999999 minutes gives 59 minutes and

@@ -27,3 +27,28 @@ def test_field_ned_gives_the_field_vector_and_takes_a_batch():
         assert d == magnetic.declination(lat[i], lon[i], 100.0, date=2026.5)
     np.testing.assert_allclose(np.degrees(np.arctan2(B[:, 1], B[:, 0])), D, atol=1e-12)
     np.testing.assert_allclose(np.degrees(np.arctan2(B[:, 2], np.hypot(B[:, 0], B[:, 1]))), I, atol=1e-12)
+
+
+def test_decimal_year_of_none_is_the_utc_date_and_every_year_to_9999_is_accepted(monkeypatch):
+    import datetime
+
+    from more_transformations import magnetic
+
+    seen = []
+
+    class _Clock(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            seen.append(tz)
+            return datetime.datetime(2026, 12, 31, 23, 30, tzinfo=tz)
+
+    monkeypatch.setattr(magnetic, "_Datetime", _Clock)
+    assert magnetic.decimal_year() == magnetic.decimal_year(datetime.date(2026, 12, 31))
+    assert seen == [datetime.timezone.utc]
+    monkeypatch.undo()
+
+    assert magnetic.decimal_year(datetime.date(9999, 1, 1)) == 9999.0
+    assert magnetic.decimal_year(datetime.date(9999, 12, 31)) == 9999 + 364 / 365
+    assert magnetic.decimal_year(datetime.date(2024, 12, 31)) == 2024 + 365 / 366  # leap year
+    assert magnetic.decimal_year(datetime.date(2100, 12, 31)) == 2100 + 364 / 365  # 2100 is not a leap year
+
