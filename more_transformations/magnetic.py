@@ -320,7 +320,9 @@ def declination(
         If ``unit`` is invalid, ``high_resolution=True`` and ``date`` is
         outside 2025.0 to 2030.0 (there is no fall-back to another model), or
         no standard-model coefficients exist for the date (before 2010.0 or
-        after 2030.0).
+        after 2030.0),
+        or ``lat``, ``lon`` or ``h`` is NaN or infinite, or ``|lat|`` exceeds 90 degrees (pi / 2 radians)
+        (the error names the argument; one refused element refuses the whole call).
 
     Notes
     -----
@@ -390,7 +392,9 @@ def field_ned(
         If ``unit`` is invalid, ``high_resolution=True`` and ``date`` is
         outside 2025.0 to 2030.0 (there is no fall-back to another model), or
         no standard-model coefficients exist for the date (before 2010.0 or
-        after 2030.0).
+        after 2030.0),
+        or ``lat``, ``lon`` or ``h`` is NaN or infinite, or ``|lat|`` exceeds 90 degrees (pi / 2 radians)
+        (the error names the argument; one refused element refuses the whole call).
 
     Notes
     -----
@@ -418,7 +422,14 @@ def field_ned(
     t = decimal_year(date)
     model = _select_model(t, high_resolution)
 
+    lat_limit = 90.0 if unit == "deg" else math.pi / 2.0
+
     def one(la: float, lo: float, hh: float) -> tuple[float, float, float, float, float]:
+        for name, v in (("lat", la), ("lon", lo), ("h", hh)):
+            if not math.isfinite(v):
+                raise ValueError(f"{name} must be finite, got {v}")
+        if abs(la) > lat_limit:
+            raise ValueError(f"lat must be within [-{lat_limit:g}, {lat_limit:g}] {unit}, got {la}")
         if unit == "rad":
             la, lo = math.degrees(la), math.degrees(lo)
         x, y, z = _field(model, la, lo, hh, t)[0]

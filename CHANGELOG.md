@@ -32,6 +32,9 @@ returned value of an accepted input changes.
   most 0.03 degrees (0.0014 degrees at 80 N, 0.0007 degrees at 63 N) for that day, the largest values on a 5-degree
   grid up to 85 N. Any date in year 9999 raised `ValueError` by accident, from `date(10000, 1, 1)`; the length of the year
   now comes from the leap-year rule and every date is accepted. Dates given explicitly give the same values as before.
+- `magnetic.declination` and `magnetic.field_ned` raise `ValueError`, naming the argument, for a NaN or infinite
+  latitude, longitude or height and for a latitude beyond 90 degrees (pi / 2 radians); a refused element refuses the
+  whole call. No accepted value changes.
 
 ### Documented
 - `geodesic.decimal_to_dms`: the minutes come from `int()`, so a fraction of 59.99999999 minutes gives 59 minutes and

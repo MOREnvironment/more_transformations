@@ -52,3 +52,23 @@ def test_decimal_year_of_none_is_the_utc_date_and_every_year_to_9999_is_accepted
     assert magnetic.decimal_year(datetime.date(2024, 12, 31)) == 2024 + 365 / 366  # leap year
     assert magnetic.decimal_year(datetime.date(2100, 12, 31)) == 2100 + 364 / 365  # 2100 is not a leap year
 
+
+def test_field_ned_and_declination_refuse_non_finite_input_and_a_latitude_beyond_90_degrees():
+    import math
+
+    from more_transformations import magnetic
+
+    nan, inf = float("nan"), float("inf")
+    for f in (magnetic.field_ned, magnetic.declination):
+        for name, bad in (("lat", nan), ("lat", 90.1), ("lat", -inf), ("lon", nan), ("lon", inf), ("h", nan), ("h", -inf)):
+            args = dict(lat=63.4, lon=10.4, h=0.0)
+            args[name] = bad
+            with pytest.raises(ValueError, match=name):
+                f(args["lat"], args["lon"], args["h"], date=2026.5)
+        with pytest.raises(ValueError, match="lat"):  # one refused element refuses the batch
+            f([63.4, -91.0], [10.4, 10.4], 0.0, date=2026.5)
+        with pytest.raises(ValueError, match="lat"):  # the limit is pi / 2 in radians
+            f(math.pi / 2 + 1e-9, 0.0, 0.0, date=2026.5, unit="rad")
+        f(90.0, 0.0, 0.0, date=2026.5)  # the poles are accepted
+        f(-math.pi / 2, 0.0, 0.0, date=2026.5, unit="rad")
+
