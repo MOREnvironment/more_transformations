@@ -72,3 +72,35 @@ def test_field_ned_and_declination_refuse_non_finite_input_and_a_latitude_beyond
         f(90.0, 0.0, 0.0, date=2026.5)  # the poles are accepted
         f(-math.pi / 2, 0.0, 0.0, date=2026.5, unit="rad")
 
+
+# Table 6 of Chulliat, A., Brown, W., Nair, M., Gomez Perez, N., Young, L.-Y., Watson, C., Boneh, N., Beggan, C.,
+# Meyer, B. and Paniccia, M. (2025). The US/UK World Magnetic Model for 2025-2030: Technical Report. NOAA National
+# Centers for Environmental Information, doi:10.25923/prbc-s316, p. 27: WMM2025 test values, double precision.
+# Columns: date, height [km], lat [deg], lon [deg], X, Y, Z [nT], I, D [deg].
+_WMM2025_TABLE_6 = [
+    (2025.0, 0, 80, 0, 6521.6, 145.9, 54791.5, 83.21, 1.28),
+    (2025.0, 0, 0, 120, 39677.8, -109.6, -10580.2, -14.93, -0.16),
+    (2025.0, 0, -80, 240, 6117.5, 15751.9, -52022.5, -72.00, 68.78),
+    (2025.0, 100, 80, 0, 6216.0, 92.4, 52598.8, 83.26, 0.85),
+    (2025.0, 100, 0, 120, 37688.6, -96.2, -10152.1, -15.08, -0.15),
+    (2025.0, 100, -80, 240, 5907.6, 14780.3, -49540.7, -72.19, 68.21),
+    (2027.5, 0, 80, 0, 6500.8, 294.5, 54869.4, 83.24, 2.59),
+    (2027.5, 0, 0, 120, 39701.6, -167.4, -10381.8, -14.65, -0.24),
+    (2027.5, 0, -80, 240, 6200.7, 15730.3, -51783.7, -71.92, 68.49),
+    (2027.5, 100, 80, 0, 6196.7, 233.8, 52670.5, 83.29, 2.16),
+    (2027.5, 100, 0, 120, 37711.5, -148.7, -9969.8, -14.81, -0.23),
+    (2027.5, 100, -80, 240, 5984.0, 14760.1, -49317.7, -72.10, 67.93),
+]
+
+
+def test_field_ned_reproduces_the_published_wmm2025_test_values():
+    import numpy as np
+
+    from more_transformations import magnetic
+
+    for date, h_km, lat, lon, X, Y, Z, I, D in _WMM2025_TABLE_6:
+        B, d, i = magnetic.field_ned(lat, lon, h_km * 1000.0, date=date)
+        # the table is rounded to 0.1 nT and 0.01 deg: half a unit, with a margin for the last digit
+        np.testing.assert_allclose(B, [X, Y, Z], atol=0.06, rtol=0)
+        assert abs(i - I) < 0.006 and abs(d - D) < 0.006
+        assert magnetic.declination(lat, lon, h_km * 1000.0, date=date) == d

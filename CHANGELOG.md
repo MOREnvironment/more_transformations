@@ -42,6 +42,11 @@ returned value of an accepted input changes.
 - `utm.to_llh`: the domain of validity of Snyder's inverse series (round-trip error against the distance from the
   central meridian). Far outside the zone it returns meaningless latitudes without an error; that is unchanged.
 
+### Tests
+- `tests/test_magnetic.py` compares `magnetic.field_ned` with the WMM2025 test values of Table 6 of Chulliat et al.
+  (2025), *The US/UK World Magnetic Model for 2025-2030: Technical Report* (doi:10.25923/prbc-s316), p. 27: X, Y, Z,
+  I and D at 12 points. All agree to the rounding of the table (0.05 nT, 0.005 degrees). No code change.
+
 ## 1.0.0 (2026-11-25)
 
 The first stable API. It replaces the 0.x modules and classes; there is no
