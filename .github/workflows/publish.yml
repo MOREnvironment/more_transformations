@@ -1,11 +1,16 @@
 # Release to PyPI.
-# Switched off until 1.0: it runs only for a v* tag and only once the
-# repository is public. It uses trusted publishing; there are no tokens.
+# It runs for a pushed v* tag, or by hand for an existing v* tag, and only
+# while the repository is public. It uses trusted publishing; there are no tokens.
 name: Publish
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (for example v1.0.0)"
+        required: true
 
 permissions:
   contents: read
@@ -17,8 +22,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
           persist-credentials: false
+      - name: The checkout is exactly a release tag
+        run: git describe --tags --exact-match --match "v*"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
