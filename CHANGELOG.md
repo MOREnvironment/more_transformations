@@ -1,11 +1,15 @@
 # Changelog
 
-## 1.0.1 (unreleased)
+## 1.0.0 (2026-11-29)
 
-Bug fixes. Each one makes a call refuse an input it used to answer wrongly or with the wrong exception; no
-returned value of an accepted input changes.
+The first stable API. It replaces the 0.x modules and classes; there is no
+compatibility layer. The name table from 0.x is in `docs/migration.rst`.
 
-### Fixed
+### Input checks
+Added after the first `v1.0.0` tag (2026-11-25) and before the release was published; the tag was moved to
+include them. Each makes a call refuse an input it answered wrongly or with the wrong exception; no returned
+value of an accepted input changes.
+
 - `linalg.is_symmetric` raises `ValueError` for a non-square matrix, as documented. A 1 x n matrix used to
   return a value, because NumPy broadcast it against its n x 1 transpose. No value changes.
 - `linalg.safe_inverse` raises `ValueError` for a negative `rcond` (a non-finite one was already refused); `rcond = 0` stays allowed (plain
@@ -46,11 +50,6 @@ returned value of an accepted input changes.
 - `tests/test_magnetic.py` compares `magnetic.field_ned` with the WMM2025 test values of Table 6 of Chulliat et al.
   (2025), *The US/UK World Magnetic Model for 2025-2030: Technical Report* (doi:10.25923/prbc-s316), p. 27: X, Y, Z,
   I and D at 12 points. All agree to the rounding of the table (0.05 nT, 0.005 degrees). No code change.
-
-## 1.0.0 (2026-11-25)
-
-The first stable API. It replaces the 0.x modules and classes; there is no
-compatibility layer. The name table from 0.x is in `docs/migration.rst`.
 
 ### Added
 - `pose` (class `Pose`), NumPy and CasADi: `compose`, `invert`, `transform_point`
