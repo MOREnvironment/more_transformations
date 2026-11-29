@@ -13,8 +13,8 @@ REP-103. Functions that take a ``frame`` or ``body`` argument accept
 right-handed triad (below). A direction that is fixed is part of the function
 name, for example ``euler.body_to_ned``.
 
-Frames and ROS 2
-----------------
+Marine and robotics frames
+--------------------------
 
 Every conversion goes through NED/FRD: ``frames.to_frame(x, kind=..., frame=...,
 body=...)`` takes a quantity from NED/FRD into any right-handed world triad and
