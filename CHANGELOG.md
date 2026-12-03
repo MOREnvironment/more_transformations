@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+
+Compile-ready kernels for the rotation-vector and quaternion operations, so a
+Numba-compiled loop can carry a unit quaternion and a rotation-vector error
+without leaving `kernels`. No public function of 1.0.0 changes its signature,
+its input checks or its returned values.
+
+### Added
+- `kernels.skew_entries`, `kernels.skew_into`: the skew matrix `S(v)`, the same
+  bits as `rotations.skew`.
+- `kernels.so3_exp_entries`, `kernels.so3_exp_into`, `kernels.so3_log`: the
+  rotation-vector exponential (Rodrigues, with `(1 - cos t)/t^2` computed as
+  `2 (sin(t/2)/t)^2` and a series below `t^2 = 1e-8`) and its logarithm
+  through the unit quaternion; equal to `rotations.from_rotation_vector` and
+  `rotations.to_rotation_vector` to rounding.
+- `kernels.quaternion`: `q_normalize`, `q_conjugate`, `q_multiply`,
+  `R_from_q_entries`, `R_from_q_into`, `q_body_to_ned`, `q_ned_to_body`,
+  `q_from_R`, `q_from_rotation_vector`, `q_to_rotation_vector`; scalar first,
+  `R(q)` BODY to NED, equal to `quaternion.normalize`, `conjugate`,
+  `multiply`, `R_bn`, `body_to_ned`, `ned_to_body`, `from_R_bn`,
+  `from_rotation_vector` and `to_rotation_vector` to rounding. A quaternion of
+  norm below `1e-15` raises `ValueError`, compiled or not.
+- Tests: every kernel against the NumPy function it mirrors (bit for bit or to
+  rounding) on random and edge inputs, compiled against uncompiled bit for
+  bit, the package and the kernels without Numba, and the frame signs.
+
 ## 1.0.0 (2026-11-29)
 
 The first stable API. It replaces the 0.x modules and classes; there is no

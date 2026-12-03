@@ -12,10 +12,14 @@ from numba import njit
 import more_transformations.kernels as kernels
 
 
+# a rotation matrix argument ``m`` is passed as its nine row-major entries
+ROTATION = tuple(float(x) for x in np.array([[0.36, 0.48, -0.8], [-0.8, 0.6, 0.0], [0.48, 0.64, 0.6]]).ravel())
+
+
 def example_args(fn):
     args = []
     for name in inspect.signature(fn).parameters:
-        args.append(np.zeros((3, 3)) if name == "out" else 0.3)
+        args.append(np.zeros((3, 3)) if name == "out" else ROTATION if name == "m" else 0.3)
     return args
 
 
