@@ -26,8 +26,10 @@ its input checks or its returned values.
   about `1e154`, or infinite), `so3_exp_entries`, `so3_exp_into`, `q_from_rotation_vector`
   and `q_to_rotation_vector` give `nan`, plain and compiled, as the NumPy functions do.
 - Tests: every kernel against the NumPy function it mirrors (bit for bit or to
-  rounding) on random and edge inputs, compiled against uncompiled bit for
-  bit, the package and the kernels without Numba, and the frame signs.
+  rounding) on random and edge inputs, compiled against uncompiled (bit for
+  bit where the platform's libm and NumPy give the same sin, cos and atan2,
+  else to rounding), the package and the kernels without Numba, and the frame
+  signs.
 
 ## 1.0.0 (2026-11-29)
 
