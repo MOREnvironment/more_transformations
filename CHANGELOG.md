@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.1 (unreleased)
+## 1.1.1 (2026-12-05)
 
 Additions only: four forms that a compiled simulation loop still computed by
 hand. No existing function changes its signature, its input checks or its
