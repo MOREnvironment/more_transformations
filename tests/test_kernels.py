@@ -505,6 +505,29 @@ def test_zero_quaternion_is_refused_compiled_too():
         numba.njit(K.q_normalize)(0.0, 0.0, 0.0, 0.0)
 
 
+@pytest.mark.parametrize(
+    "name, args, numpy_form",
+    [
+        ("so3_exp_entries", (math.inf, 0.0, 0.0), rotations.from_rotation_vector),
+        ("so3_exp_entries", (1e155, 0.0, 0.0), rotations.from_rotation_vector),
+        ("q_from_rotation_vector", (math.inf, 0.0, 0.0), quaternion.from_rotation_vector),
+        ("q_from_rotation_vector", (0.0, -1e155, 0.0), quaternion.from_rotation_vector),
+        ("q_to_rotation_vector", (0.0, 1e155, 0.0, 0.0), quaternion.to_rotation_vector),
+        ("q_to_rotation_vector", (1.0, 0.0, 0.0, math.inf), quaternion.to_rotation_vector),
+    ],
+)
+def test_overflowing_input_gives_nan_plain_compiled_and_numpy(name, args, numpy_form):
+    """Where the squared norm overflows, the kernel neither raises nor returns a wrong
+    finite value: every entry is nan, plain and compiled, as in the NumPy function."""
+    plain = np.asarray(getattr(K, name)(*args), dtype=float)
+    assert np.isnan(plain).all()
+    with np.errstate(all="ignore"):
+        assert np.isnan(np.asarray(numpy_form(np.array(args)), dtype=float)).all()
+    numba = pytest.importorskip("numba")
+    compiled = np.asarray(numba.njit(getattr(K, name))(*args), dtype=float)
+    assert np.isnan(compiled).all()
+
+
 # ----------------------------------------------------------------------
 # Without Numba
 # ----------------------------------------------------------------------

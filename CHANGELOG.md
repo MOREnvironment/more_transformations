@@ -22,6 +22,9 @@ its input checks or its returned values.
   `multiply`, `R_bn`, `body_to_ned`, `ned_to_body`, `from_R_bn`,
   `from_rotation_vector` and `to_rotation_vector` to rounding. A quaternion of
   norm below `1e-15` raises `ValueError`, compiled or not.
+- Where the squared norm overflows (a rotation vector or a quaternion vector part above
+  about `1e154`, or infinite), `so3_exp_entries`, `so3_exp_into`, `q_from_rotation_vector`
+  and `q_to_rotation_vector` give `nan`, plain and compiled, as the NumPy functions do.
 - Tests: every kernel against the NumPy function it mirrors (bit for bit or to
   rounding) on random and edge inputs, compiled against uncompiled bit for
   bit, the package and the kernels without Numba, and the frame signs.

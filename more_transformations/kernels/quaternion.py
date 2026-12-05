@@ -46,12 +46,16 @@ Equations (keys in References):
   ``eta < 0``), so ``|Log(q)| <= pi``; below ``|eps|^2 = 1e-8 eta^2`` the
   series ``2 eps / eta (1 - |eps|^2 / (3 eta^2))`` (Sola 2017, eq. 106,
   p. 23). Both forms depend on ``eps / eta`` only, so a non-unit ``q`` gives
-  the logarithm of ``q / |q|`` without the division. At ``eta = 0`` (a half
+  the logarithm of ``q / |q|`` without the division, for ``|eps|`` up to about
+  ``1e154`` (beyond it ``|eps|^2`` overflows and the result is ``nan``). At ``eta = 0`` (a half
   turn) ``|Log(q)| = pi`` and the axis has the sign of ``eps``.
 * The switch points of the series (here and in ``rotations.so3_exp_entries``)
-  are where the truncation error of the series and the rounding error of the
-  closed form are both below ``1e-20`` (no source equation; a numerical
-  choice of the package).
+  are a numerical choice of the package (no source equation). There the
+  truncation error of each series is far below half an ulp: about ``1e-28``
+  (``t^6`` terms at ``t^2 = 1e-8``) for the exponentials and ``|eps|^4 /
+  (5 eta^4)``, about ``2e-17`` relative, for the logarithm. The closed forms
+  have no cancellation (``(1 - cos t)/t^2`` is computed as ``2 (sin(t/2)/t)^2``),
+  so the switch only has to avoid ``0/0``.
 * The error of a multiplicative filter: ``q_true = q_hat x Exp(rho_b)`` is
   ``R_true = R_hat Exp(rho_b)``, ``rho_b`` the small rotation in BODY
   (Sola 2017, eq. 121, p. 25, with the exponentials above).
@@ -210,10 +214,13 @@ def q_from_rotation_vector(x: Real, y: Real, z: Real) -> tuple[Real, Real, Real,
     ``Exp(phi) = [cos(t/2), sin(t/2) phi / t]``, ``t = |phi|``, the unit
     quaternion of the turn by ``t`` rad about ``phi / t`` (Sola 2017,
     eq. 101, p. 22); below ``t^2 = 1e-8`` the factor ``sin(t/2)/t`` by its
-    series (module docstring). As ``quaternion.from_rotation_vector``.
+    series (module docstring). As ``quaternion.from_rotation_vector``; where
+    ``t^2`` overflows (``t`` above about ``1e154``) every component is ``nan``.
     ``q_hat x Exp(rho_b)`` turns ``q_hat`` about BODY axes.
     """
     t2 = x * x + y * y + z * z
+    if t2 == math.inf:  # |phi|^2 overflows: no rotation; nan, as compiled and as NumPy
+        return math.nan, math.nan, math.nan, math.nan
     t = math.sqrt(t2)
     if t2 < 1e-8:  # series of sin(t/2)/t: 1/2 - t^2/48 + t^4/3840
         k = 0.5 - t2 / 48.0 * (1.0 - t2 / 80.0)
@@ -229,7 +236,8 @@ def q_to_rotation_vector(eta: Real, e1: Real, e2: Real, e3: Real) -> tuple[Real,
     the inverse of ``q_from_rotation_vector``; ``q`` and ``-q`` give the same
     vector except at a half turn (Sola 2017, eqs. 105a-b, 106, p. 23; module
     docstring). As ``quaternion.to_rotation_vector``. Raises ``ValueError``
-    when ``|q| < 1e-15``.
+    when ``|q| < 1e-15``; gives ``nan`` where ``|eps|^2`` overflows (``|eps|``
+    above about ``1e154``), as ``quaternion.to_rotation_vector``.
     """
     if eta * eta + e1 * e1 + e2 * e2 + e3 * e3 < 1e-30:  # |q| < 1e-15, as q_normalize
         raise ValueError("Zero-norm quaternion.")
@@ -238,6 +246,8 @@ def q_to_rotation_vector(eta: Real, e1: Real, e2: Real, e3: Real) -> tuple[Real,
     n2 = e1 * e1 + e2 * e2 + e3 * e3
     if n2 < 1e-8 * (eta * eta):  # (Sola 2017, eq. 106, p. 23)
         f = 2.0 / eta * (1.0 - n2 / (3.0 * (eta * eta)))
+    elif n2 == math.inf:  # |eps|^2 overflows: atan2/inf would give 0, a wrong vector; nan
+        return math.nan, math.nan, math.nan
     else:
         n = math.sqrt(n2)
         f = 2.0 * math.atan2(n, eta) / n  # (Sola 2017, eqs. 105a-b, p. 23)

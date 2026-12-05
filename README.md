@@ -260,9 +260,10 @@ planar course rotation, Euler angles from a rotation, Earth rate and the prime-v
 rotation-vector exponential and logarithm, and the unit-quaternion product, conjugate, normalisation, rotation matrix,
 vector rotation and extraction from a matrix; the full list is `kernels.__all__`. A matrix is passed as its nine
 row-major entries and a quaternion as its four components, scalar first. For the rotations, Euler-rate maps, angle
-wraps, Earth rate, prime-vertical radius and skew matrix they are the single implementation: the NumPy functions build
-their results from them, bit for bit. The quaternion and rotation-vector kernels take scalars only; the NumPy functions
-of `quaternion` and `rotations` keep their vectorised form, and the tests hold each pair to rounding.
+wraps, Earth rate and prime-vertical radius they are the single implementation: the NumPy functions build their
+results from them, bit for bit. The skew kernels give the same bits as `rotations.skew`, which keeps its own code.
+The quaternion and rotation-vector kernels take scalars only; the NumPy functions of `quaternion` and `rotations`
+keep their vectorised form, and the tests hold each pair to rounding.
 
 Compile them with `numba.njit(kernels.body_to_ned)`, or call them from your own compiled code. The kernels are
 registered with `numba.extending.register_jitable` through Numba's extension entry point, so importing the package

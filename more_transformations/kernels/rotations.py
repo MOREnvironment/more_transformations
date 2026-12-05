@@ -188,13 +188,16 @@ def so3_exp_entries(x: Real, y: Real, z: Real) -> tuple[Real, ...]:
     t^2 I``. Below ``t^2 = 1e-8`` the series ``A = 1 - t^2/6 + t^4/120``,
     ``B = 1/2 - t^2/24 + t^4/720`` (switch point: the module docstring of
     ``kernels.quaternion``). Equal to ``rotations.from_rotation_vector`` to
-    rounding. ``R_hat Exp(rho_b)`` turns ``R_hat`` about BODY axes;
+    rounding, ``nan`` included: where ``t^2`` overflows (``t`` above about
+    ``1e154``) every entry is ``nan``. ``R_hat Exp(rho_b)`` turns ``R_hat`` about BODY axes;
     ``Exp(omega h)`` is one step of ``R_dot = R S(omega)``.
     """
     t2 = x * x + y * y + z * z
     if t2 < 1e-8:  # series of sin(t)/t and (1 - cos t)/t^2 to t^4
         A = 1.0 - t2 / 6.0 * (1.0 - t2 / 20.0)
         B = 0.5 - t2 / 24.0 * (1.0 - t2 / 30.0)
+    elif t2 == math.inf:  # |phi|^2 overflows: no rotation; nan, as compiled and as NumPy
+        A = B = math.nan
     else:
         t = math.sqrt(t2)
         A = math.sin(t) / t  # (Fossen 2011, eq. 2.12, p. 21)
