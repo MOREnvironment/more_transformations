@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0 (2026-12-05)
 
 Compile-ready kernels for the rotation-vector and quaternion operations, so a
 Numba-compiled loop can carry a unit quaternion and a rotation-vector error
