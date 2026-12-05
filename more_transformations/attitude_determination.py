@@ -264,7 +264,7 @@ def roll_pitch_from_acc(
         f, b = broadcast_batch((f, 1), (b, 1))
         f = f - b  # bias-compensated specific force
 
-    phi = np.arctan2(-f[..., 1], -f[..., 2])  # (Fossen 2011, eq. 11.268, p. 337)
+    phi = ssa(np.arctan2(-f[..., 1], -f[..., 2]))  # (Fossen 2011, eq. 11.268, p. 337), in (-pi, pi]
     theta = np.arctan2(f[..., 0], np.sqrt(f[..., 1] ** 2 + f[..., 2] ** 2))  # (Fossen 2011, eq. 11.269, p. 337)
 
     if f.ndim == 1:

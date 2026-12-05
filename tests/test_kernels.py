@@ -613,7 +613,7 @@ def test_roll_pitch_from_acc_edges_and_the_public_function():
     assert K.roll_pitch_from_acc(0.0, 0.0, -9.81) == (0.0, 0.0)  # level
     assert K.roll_pitch_from_acc(0.0, 0.0, 9.81)[0] == np.pi  # upside down, fy = +0.0: pi, not -pi
     assert K.roll_pitch_from_acc(0.0, -0.0, 9.81)[0] == np.pi
-    assert ad.roll_pitch_from_acc([0.0, 0.0, 9.81])[0] == -np.pi  # the public function is unchanged
+    assert ad.roll_pitch_from_acc([0.0, 0.0, 9.81])[0] == np.pi  # the public function too, from 1.1.1 on
     assert K.roll_pitch_from_acc(9.81, 0.0, 0.0)[1] == np.pi / 2  # nose up
     F = vectors(300)
     for f in F:

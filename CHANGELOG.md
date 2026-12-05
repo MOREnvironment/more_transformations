@@ -2,9 +2,9 @@
 
 ## 1.1.1 (2026-12-05)
 
-Additions only: four forms that a compiled simulation loop still computed by
-hand. No existing function changes its signature, its input checks or its
-returned values; the tests of 1.1.0 pass unchanged.
+Four forms that a compiled simulation loop still computed by hand, and one
+fix of the package's angle range. No existing function changes its signature
+or its input checks; one returned value changes, at one edge (Fixed below).
 
 ### Added
 - `angles.unwrap_sequence(x, *, axis=-1, unit="rad")`, with a CasADi twin for a
@@ -17,10 +17,8 @@ returned values; the tests of 1.1.0 pass unchanged.
 - `kernels.roll_pitch_from_acc(fx, fy, fz)`: roll and pitch of a body at rest
   from the specific force in BODY (FRD), NED, `phi = atan2(-fy, -fz)` wrapped
   into `(-pi, pi]`, `theta = atan2(fx, sqrt(fy^2 + fz^2))` (Fossen 2011,
-  eqs. 11.268-11.269, p. 337). It differs from
-  `attitude_determination.roll_pitch_from_acc` in one input class: for
-  `fy = +0.0`, `fz > 0` the kernel returns `phi = pi` where the public function
-  returns `-pi` (unchanged).
+  eqs. 11.268-11.269, p. 337), bit-equal to
+  `attitude_determination.roll_pitch_from_acc`.
 - `kernels.roll_of(y, z)`: the angle `ssa(atan2(z, y))` about the x axis of a
   direction in the plane normal to x, the inverse of `kernels.Rx_planar_entries`
   as `course_of` is the inverse of `course_tangent`; the zero vector gives 0.
@@ -33,6 +31,14 @@ returned values; the tests of 1.1.0 pass unchanged.
 - Tests: each new form against its inverse or its derivation, the kernels
   compiled against plain, and `meridian_radius` against
   `ecef.radii_of_curvature` bit for bit.
+
+### Fixed
+
+- `attitude_determination.roll_pitch_from_acc` (and so
+  `attitude_determination.roll_pitch_yaw_static`) wraps the roll into the
+  package range `(-pi, pi]`: for a body upside down with `fy = +0.0` (`fz > 0`)
+  it returned `-pi`, outside the range; it now returns `pi`. Every other input
+  gives the same bits (`ssa` returns an angle already in range unchanged).
 
 ## 1.1.0 (2026-12-05)
 
