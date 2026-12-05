@@ -105,3 +105,18 @@ def test_pitch_heading_from_baseline_refuses_a_baseline_along_y_to_rounding_but_
     b_ned = euler.R_bn(0.0, theta, psi) @ b_body
     t, p = ad.pitch_heading_from_baseline(b_ned, b_body)
     assert np.isfinite(t) and np.isfinite(p)
+
+
+def test_the_roll_from_the_specific_force_is_pi_not_minus_pi_upside_down_numpy_and_casadi():
+    """1.1.1: the roll is in (-pi, pi] in both twins (and in roll_pitch_yaw_static) where atan2(-fy, -fz) gives -pi."""
+    from more_transformations import kernels as K
+    from more_transformations.casadi import attitude_determination as ad_ca
+
+    for f in ([0.0, 0.0, 9.81], [0.0, 1e-17, 9.81], [0.3, 0.0, 9.81], [0.0, 0.0, 0.0]):
+        phi, theta = attitude_determination.roll_pitch_from_acc(f)
+        phi_ca, theta_ca = ad_ca.roll_pitch_from_acc(f)
+        assert -np.pi < phi <= np.pi and float(phi_ca) == phi and float(theta_ca) == theta, f
+        assert K.roll_pitch_from_acc(*f) == (phi, theta), f
+    assert attitude_determination.roll_pitch_from_acc([0.0, 0.0, 9.81])[0] == np.pi
+    assert attitude_determination.roll_pitch_yaw_static([0.0, 0.0, 9.81], [0.2, 0.0, 0.4])[0] == np.pi
+

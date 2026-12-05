@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.1 (2026-12-05)
+## 1.1.1 (2026-12-06)
 
 Four forms that a compiled simulation loop still computed by hand, and one
 fix of the package's angle range. No existing function changes its signature
@@ -35,10 +35,12 @@ or its input checks; one returned value changes, at one edge (Fixed below).
 ### Fixed
 
 - `attitude_determination.roll_pitch_from_acc` (and so
-  `attitude_determination.roll_pitch_yaw_static`) wraps the roll into the
-  package range `(-pi, pi]`: for a body upside down with `fy = +0.0` (`fz > 0`)
-  it returned `-pi`, outside the range; it now returns `pi`. Every other input
-  gives the same bits (`ssa` returns an angle already in range unchanged).
+  `attitude_determination.roll_pitch_yaw_static`), NumPy and CasADi, wrap the
+  roll into the package range `(-pi, pi]`. Where `atan2(-fy, -fz)` gave `-pi`
+  (a body upside down: `0 <= fy` below about `3.4e-16 fz`, `fz = +inf` with
+  `fy >= 0`, or `fy = fz = +0.0`) they returned `-pi`, outside the range; they
+  now return `pi`. Every other input gives the same bits (`ssa` returns an
+  angle already in range unchanged); the pitch never changes.
 
 ## 1.1.0 (2026-12-05)
 

@@ -349,10 +349,11 @@ def roll_pitch_from_acc(fx: Real, fy: Real, fz: Real) -> tuple[Real, Real]:
     (m/s^2 or g); a moving vehicle adds its own acceleration to ``f``, so the
     result is valid at rest or in unaccelerated motion only.
     ``ned_to_body(phi, theta, 0, 0, 0, -g)`` is the forward model.
-    ``attitude_determination.roll_pitch_from_acc`` gives the same bits except
-    for ``phi = -pi``, which it returns where this function returns ``pi``
-    (``fy = +0.0`` with ``fz > 0``).
+    ``attitude_determination.roll_pitch_from_acc`` (NumPy and CasADi) gives
+    the same bits.
     """
     phi = ssa(np.arctan2(-fy, -fz))  # (Fossen 2011, eq. 11.268, p. 337); ssa: (-pi, pi]
-    theta = np.arctan2(fx, np.sqrt(fy**2 + fz**2))  # (Fossen 2011, eq. 11.269, p. 337)
+    # fy * fy, not fy**2: a scalar power goes through libm's pow, which is not correctly rounded and raises
+    # OverflowError on a large Python float; the product is exact-rounded, as NumPy's array square and numba
+    theta = np.arctan2(fx, np.sqrt(fy * fy + fz * fz))  # (Fossen 2011, eq. 11.269, p. 337)
     return phi, theta

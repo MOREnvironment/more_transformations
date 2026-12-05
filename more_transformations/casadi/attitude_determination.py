@@ -73,7 +73,7 @@ def roll_pitch_from_acc(f: CasadiLike, *, b_acc: CasadiLike | None = None) -> tu
     f = _vec(f, 3, "f")
     if b_acc is not None:
         f = f - _vec(b_acc, 3, "b_acc")
-    phi = ca.atan2(-f[1], -f[2])
+    phi = _wrap_pm_pi(ca.atan2(-f[1], -f[2]))  # (-pi, pi], as the NumPy form
     theta = ca.atan2(f[0], ca.sqrt(f[1] ** 2 + f[2] ** 2))
     return phi, theta
 

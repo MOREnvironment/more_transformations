@@ -589,8 +589,6 @@ def test_package_and_kernels_work_without_numba():
     assert "ok without numba" in r.stdout
 
 
-
-
 # ----------------------------------------------------------------------
 # 1.1.1: roll_pitch_from_acc, roll_of, meridian_radius, transport_rate_ned
 # ----------------------------------------------------------------------
