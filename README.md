@@ -199,7 +199,7 @@ utm.from_llh(85.0, 10.0)
 
 | Module | Contents |
 | :--- | :--- |
-| `angles` | `ssa` (−π, π], `wrap_0_2pi` [0, 2π), `unwrap`, `circular_mean`, `course_of`, flow angles, azimuth and elevation, along-/cross-track `path_error`, planar `destination`, `bearing_and_range` in a local plane |
+| `angles` | `ssa` (−π, π], `wrap_0_2pi` [0, 2π), `unwrap`, `unwrap_sequence`, `circular_mean`, `course_of`, flow angles, azimuth and elevation, along-/cross-track `path_error`, planar `destination`, `bearing_and_range` in a local plane |
 | `rotations` | `Rx`, `Ry`, `Rz`, `skew`, `vex`, `H_matrix`, SO(3) exp/log (`from_rotation_vector`, `to_rotation_vector`), `angle_axis`, `normalize` |
 | `euler` | ZYX Euler angles: `R_bn`, `R_nb`, `from_R_bn`, `body_to_ned`, `T_euler`, `J_body_to_eta`, kinematics, rotation-matrix integration, Jacobians, relative velocity |
 | `quaternion` | unit quaternions (w, x, y, z): algebra, rotation matrices, Euler conversion, kinematics, integration, slerp, mean, attitude error, angle between, Gibbs vectors, (x, y, z, w) message order |
@@ -256,11 +256,12 @@ These have no symbolic form and are not available as CasADi:
 
 `more_transformations.kernels` holds module-level functions of floats that return a float or a fixed-size tuple. They
 are written only in the arithmetic that `numba.njit` accepts. They cover rotations, Euler-rate maps, angle wraps,
-planar course rotation, Euler angles from a rotation, Earth rate and the prime-vertical radius, the skew matrix, the
+planar course rotation and the angle of a direction about the x axis, Euler angles from a rotation, roll and pitch
+from the specific force, Earth rate, transport rate and the prime-vertical and meridian radii, the skew matrix, the
 rotation-vector exponential and logarithm, and the unit-quaternion product, conjugate, normalisation, rotation matrix,
 vector rotation and extraction from a matrix; the full list is `kernels.__all__`. A matrix is passed as its nine
 row-major entries and a quaternion as its four components, scalar first. For the rotations, Euler-rate maps, angle
-wraps, Earth rate and prime-vertical radius they are the single implementation: the NumPy functions build their
+wraps, Earth rate and the radii of curvature they are the single implementation: the NumPy functions build their
 results from them, bit for bit. The skew kernels give the same bits as `rotations.skew`, which keeps its own code.
 The quaternion and rotation-vector kernels take scalars only; the NumPy functions of `quaternion` and `rotations`
 keep their vectorised form, and the tests hold each pair to rounding.

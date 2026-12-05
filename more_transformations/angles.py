@@ -13,6 +13,10 @@ Equations:
   ``T`` itself.
 * ``unwrap``: ``previous + ssa(x - previous)``, the sample-by-sample
   continuous angle.
+* ``unwrap_sequence``: the array form of ``unwrap`` for a whole sequence,
+  ``x[k] + sum_{j<=k} c[j]``, ``c[j] = ssa(dx[j]) - dx[j]`` for a step
+  ``dx[j] = x[j] - x[j-1]`` of at least half a turn in size and 0 otherwise
+  (the structure of `numpy.unwrap`, with the package wrap).
 * ``circular_mean``: ``atan2(sum w sin a, sum w cos a)``, the direction of
   the resultant of the unit vectors ``(cos a, sin a)``.
 * ``course_of`` and ``bearing_and_range``: the angle from the north axis of a
@@ -67,6 +71,7 @@ __all__ = [
     "ssa",
     "wrap_0_2pi",
     "unwrap",
+    "unwrap_sequence",
     "circular_mean",
     "course_of",
     "bearing_and_range",
@@ -246,6 +251,64 @@ def unwrap(x: ArrayLike, previous: ArrayLike, *, unit: str = "rad") -> float | N
     x = _as_float(x)
     previous = _as_float(previous)
     return previous + ssa(x - previous, unit=unit)
+
+
+def unwrap_sequence(x: ArrayLike, *, axis: int = -1, unit: str = "rad") -> NDArray[np.float64]:
+    """Continuous angle sequence: wrapped angles without jumps of a full turn.
+
+    The array form of `unwrap`. Every output is ``x[k]`` plus a multiple of
+    the turn, and no step of the output is larger than half a turn in size.
+    The first sample is unchanged.
+
+    Parameters
+    ----------
+    x : array_like
+        Wrapped angles in ``unit``, with at least one axis.
+    axis : int, optional
+        Axis of the sequence.
+    unit : {"rad", "deg"}, optional
+        Unit of ``x`` and of the result.
+
+    Returns
+    -------
+    numpy.ndarray
+        Array of the shape of ``x``.
+
+    Raises
+    ------
+    ValueError
+        If ``unit`` is neither ``"rad"`` nor ``"deg"``, if ``x`` is a scalar, or if ``axis`` is out of range.
+
+    Notes
+    -----
+    Each step ``dx[k] = x[k] - x[k-1]`` is corrected by ``ssa(dx[k]) - dx[k]``
+    when ``|dx[k]|`` is at least half a turn and by 0 below it; the corrections
+    are summed from the first step on and added to ``x`` (the structure of
+    `numpy.unwrap`, which uses ``mod(dx + pi, 2 pi) - pi``). The step is wrapped
+    with `ssa`, so a step of exactly ``-pi`` counts as ``+pi``: the output
+    step is ``+pi`` where `numpy.unwrap` keeps ``-pi``. A step of ``+pi`` is
+    kept. The result equals the repeated `unwrap` of each sample against the
+    previous output, up to rounding of the sum.
+
+    Examples
+    --------
+    >>> from more_transformations import angles
+    >>> angles.unwrap_sequence([170.0, -170.0, -160.0], unit="deg")
+    array([170., 190., 200.])
+    """
+    _check_angle_unit(unit)
+    x = _as_float(x)
+    if x.ndim == 0:
+        raise ValueError("x must have at least one axis")
+    half_turn = np.pi if unit == "rad" else 180.0
+    dx = np.diff(x, axis=axis)  # raises AxisError (a ValueError) for an axis out of range
+    correction = np.where(np.abs(dx) < half_turn, 0.0, ssa(dx, unit=unit) - dx)
+    shifted = np.cumsum(correction, axis=axis)
+    out = np.array(x, dtype=np.float64, copy=True)
+    index = [slice(None)] * x.ndim
+    index[axis] = slice(1, None)
+    out[tuple(index)] = x[tuple(index)] + shifted
+    return out
 
 
 def circular_mean(
@@ -753,6 +816,7 @@ class Angles:
     ssa = staticmethod(ssa)
     wrap_0_2pi = staticmethod(wrap_0_2pi)
     unwrap = staticmethod(unwrap)
+    unwrap_sequence = staticmethod(unwrap_sequence)
     circular_mean = staticmethod(circular_mean)
     course_of = staticmethod(course_of)
     bearing_and_range = staticmethod(bearing_and_range)

@@ -1,7 +1,8 @@
 """CasADi form of `more_transformations.angles`.
 
 Same names and signatures as the NumPy module, except that ``circular_mean``
-has no ``axis`` argument. See the NumPy module for the equations and the
+has no ``axis`` argument and that ``unwrap_sequence`` takes a vector only (its
+``axis`` must be ``-1`` or ``0``). See the NumPy module for the equations and the
 references.
 
 References
@@ -12,6 +13,7 @@ References
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 import casadi as ca
@@ -37,6 +39,7 @@ __all__ = [
     "ssa",
     "wrap_0_2pi",
     "unwrap",
+    "unwrap_sequence",
     "circular_mean",
     "course_of",
     "bearing_and_range",
@@ -148,6 +151,45 @@ def unwrap(x: CasadiLike, previous: CasadiLike, *, unit: str = "rad") -> Casadi:
     _check_unit(unit)
     a, p = _same_shape(as_vector(x), as_vector(previous), "x", "previous")
     return p + ssa(a - p, unit=unit)
+
+
+def unwrap_sequence(x: CasadiLike, *, axis: int = -1, unit: str = "rad") -> Casadi:
+    """Continuous angle sequence: wrapped angles without jumps of a full turn.
+
+    Parameters
+    ----------
+    x : SX, MX, DM, float or sequence
+        Vector of wrapped angles in ``unit``.
+    axis : int, optional
+        Axis of the sequence; ``-1`` or ``0``, the vector being one axis.
+    unit : {"rad", "deg"}, optional
+
+    Returns
+    -------
+    SX, MX or DM
+        A column.
+
+    Raises
+    ------
+    ValueError
+        If ``unit`` is neither ``"rad"`` nor ``"deg"``.
+        Also if ``x`` is a matrix or ``axis`` is not ``-1`` or ``0``.
+
+    Notes
+    -----
+    Twin of `more_transformations.angles.unwrap_sequence`.
+    """
+    _check_unit(unit)
+    if axis not in (-1, 0):
+        raise ValueError(f"axis must be -1 or 0 for a vector, got {axis}")
+    v = as_vector(x)
+    n = v.shape[0]
+    if n < 2:
+        return v
+    half_turn = math.pi if unit == "rad" else 180.0
+    dx = v[1:] - v[:-1]
+    correction = ca.if_else(ca.fabs(dx) < half_turn, 0.0, ssa(dx, unit=unit) - dx)
+    return ca.vertcat(v[0], v[1:] + ca.cumsum(correction))
 
 
 def circular_mean(x: CasadiLike, weights: CasadiLike | None = None) -> Casadi:
@@ -541,6 +583,7 @@ class Angles:
     ssa = staticmethod(ssa)
     wrap_0_2pi = staticmethod(wrap_0_2pi)
     unwrap = staticmethod(unwrap)
+    unwrap_sequence = staticmethod(unwrap_sequence)
     circular_mean = staticmethod(circular_mean)
     course_of = staticmethod(course_of)
     bearing_and_range = staticmethod(bearing_and_range)

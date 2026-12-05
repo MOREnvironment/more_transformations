@@ -33,12 +33,14 @@ Modules
 - quaternion: q_normalize, q_conjugate, q_multiply, R_from_q_entries,
               R_from_q_into, q_body_to_ned, q_ned_to_body, q_from_R,
               q_from_rotation_vector, q_to_rotation_vector
-- angles    : ssa, ssa_deg, wrap_0_2pi, wrap_0_360, course_of, bearing_range
+- angles    : ssa, ssa_deg, wrap_0_2pi, wrap_0_360, course_of, roll_of,
+              bearing_range
 - euler     : Rzyx_entries, R_bn_into, body_to_ned, ned_to_body,
               T_euler_entries, T_euler_into, euler_rates,
               T_euler_inv_entries, T_euler_inv_into,
-              body_rates, euler_from_R_entries
-- ecef      : earth_rate_ned, prime_vertical_radius
+              body_rates, euler_from_R_entries, roll_pitch_from_acc
+- ecef      : earth_rate_ned, prime_vertical_radius, meridian_radius,
+              transport_rate_ned
 
 Frames and signs are those of the package (Fossen 2011, Ch. 2): NED and
 BODY (forward, starboard, down), ZYX Euler angles, ``R_bn`` BODY -> NED,
@@ -51,6 +53,7 @@ written in (``R_hat Exp(rho_b)``: BODY).
 from more_transformations.kernels.angles import (
     bearing_range,
     course_of,
+    roll_of,
     ssa,
     ssa_deg,
     wrap_0_2pi,
@@ -58,7 +61,9 @@ from more_transformations.kernels.angles import (
 )
 from more_transformations.kernels.ecef import (
     earth_rate_ned,
+    meridian_radius,
     prime_vertical_radius,
+    transport_rate_ned,
 )
 from more_transformations.kernels.euler import (
     R_bn_into,
@@ -72,6 +77,7 @@ from more_transformations.kernels.euler import (
     euler_from_R_entries,
     euler_rates,
     ned_to_body,
+    roll_pitch_from_acc,
 )
 from more_transformations.kernels.quaternion import (
     R_from_q_entries,
@@ -121,6 +127,7 @@ __all__ = [
     "wrap_0_2pi",
     "wrap_0_360",
     "course_of",
+    "roll_of",
     "bearing_range",
     "R_bn_into",
     "body_to_ned",
@@ -132,8 +139,11 @@ __all__ = [
     "T_euler_inv_into",
     "euler_from_R_entries",
     "body_rates",
+    "roll_pitch_from_acc",
     "earth_rate_ned",
     "prime_vertical_radius",
+    "meridian_radius",
+    "transport_rate_ned",
     "q_normalize",
     "q_conjugate",
     "q_multiply",

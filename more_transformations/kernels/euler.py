@@ -32,6 +32,9 @@ Equations (keys in References):
   (sign + when ``cos(theta)`` is 0): the entries are finite, of order 1e12;
   a construction of the package, no source equation. ``T^-1`` has no
   singularity.
+* ``roll_pitch_from_acc``: ``phi = atan2(-f_y, -f_z)``, ``theta = atan2(f_x,
+  sqrt(f_y^2 + f_z^2))`` of the specific force at rest, ``f = R_bn^T (0, 0,
+  -g)`` (Fossen 2011, eqs. 11.268-11.269, p. 337; derivation in the function).
 * The matrices ``T`` and ``T^-1`` for N attitudes in one call are
   ``more_transformations.euler.T_euler`` and ``T_euler_inv`` with arrays; the
   same equations and the same guard.
@@ -48,7 +51,7 @@ References
 ----------
 - Fossen, T. I. (2011). *Handbook of Marine Craft Hydrodynamics and Motion
   Control*, 1st ed. John Wiley & Sons, Chichester. Ch. 2, §2.1, p. 17; eqs. 2.16-2.18,
-  p. 22; eqs. 2.20, 2.24, p. 24; eqs. 2.27-2.28, p. 25.
+  p. 22; eqs. 2.20, 2.24, p. 24; eqs. 2.27-2.28, p. 25; eqs. 11.268-11.269, p. 337.
 - Fossen, T. I. (2021). *Handbook of Marine Craft Hydrodynamics and Motion
   Control*, 2nd ed. Wiley, Hoboken. Ch. 2 (the singularity of ``T`` at ``theta = +-pi/2``).
 """
@@ -318,3 +321,38 @@ def euler_from_R_entries(
         phi = 0.0
         psi = ssa(math.atan2(-r12, r22))  # (eq. 2.18 with phi = 0)
     return phi, theta, psi
+
+
+# ----------------------------------------------------------------------
+# Roll and pitch of a body at rest from the specific force
+# ----------------------------------------------------------------------
+@compile_ready
+def roll_pitch_from_acc(fx: Real, fy: Real, fz: Real) -> tuple[Real, Real]:
+    """
+    ``(phi, theta)``: roll and pitch [rad] of a body at rest from the specific
+    force ``f = (fx, fy, fz)`` in BODY (FRD), NED (accelerometer levelling):
+    ``phi = atan2(-fy, -fz)``, ``theta = atan2(fx, sqrt(fy^2 + fz^2))``.
+
+    Derivation. At rest an accelerometer measures the reaction to gravity,
+    ``f = R_bn^T (0, 0, -g)`` in NED with z down. The third row of
+    ``R_bn = Rz(psi) Ry(theta) Rx(phi)`` (Fossen 2011, eq. 2.18, p. 22) is
+    ``(-sin theta, cos theta sin phi, cos theta cos phi)``, so
+    ``f = (g sin theta, -g cos theta sin phi, -g cos theta cos phi)``. Hence
+    ``fy / fz = tan phi`` and ``sqrt(fy^2 + fz^2) = g cos theta``, with
+    ``cos theta >= 0`` for ``theta`` in ``[-pi/2, pi/2]``, and any ``g > 0``
+    cancels: ``phi = atan2(-fy, -fz)`` and ``theta = atan2(fx, sqrt(fy^2 +
+    fz^2))``. The yaw does not enter (the third row of ``R_bn`` has no
+    ``psi``). ``phi`` is wrapped with ``ssa`` into ``(-pi, pi]``: ``atan2(-0.0,
+    fz > 0)`` would give ``-pi`` (a result of ``(-pi, pi]`` is returned
+    unchanged). At ``theta = +-pi/2`` (``fy = fz = 0``) ``phi`` is undefined
+    and the sign of the zeros decides. ``fx``, ``fy`` and ``fz`` in one unit
+    (m/s^2 or g); a moving vehicle adds its own acceleration to ``f``, so the
+    result is valid at rest or in unaccelerated motion only.
+    ``ned_to_body(phi, theta, 0, 0, 0, -g)`` is the forward model.
+    ``attitude_determination.roll_pitch_from_acc`` gives the same bits except
+    for ``phi = -pi``, which it returns where this function returns ``pi``
+    (``fy = +0.0`` with ``fz > 0``).
+    """
+    phi = ssa(np.arctan2(-fy, -fz))  # (Fossen 2011, eq. 11.268, p. 337); ssa: (-pi, pi]
+    theta = np.arctan2(fx, np.sqrt(fy**2 + fz**2))  # (Fossen 2011, eq. 11.269, p. 337)
+    return phi, theta

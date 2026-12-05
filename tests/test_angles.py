@@ -168,3 +168,71 @@ def test_flow_angles_of_a_zero_velocity_are_zero_for_every_signed_zero():
     speed, alpha, beta = angles.flow_angles([[-0.0, 0.0, 0.0], [1.0, 0.0, 1.0]])
     assert alpha[0] == 0.0 and beta[0] == 0.0 and speed[0] == 0.0
     assert alpha[1] == np.pi / 4
+
+
+# ----------------------------------------------------------------------
+# 1.1.1: unwrap_sequence
+# ----------------------------------------------------------------------
+def test_unwrap_sequence_equals_numpy_unwrap_to_rounding_and_exactly_without_jumps():
+    rng = np.random.default_rng(3)
+    for _ in range(200):
+        x = angles.ssa(np.cumsum(rng.normal(0.0, 2.0, 300)))
+        got = angles.unwrap_sequence(x)
+        np.testing.assert_allclose(got, np.unwrap(x), rtol=0.0, atol=2e-13)
+        k = np.round((got - x) / (2 * np.pi))  # every output is x[k] plus a whole number of turns
+        np.testing.assert_allclose(got - x, 2 * np.pi * k, rtol=0.0, atol=2e-13)
+        assert np.all(np.abs(np.diff(got)) < np.pi + 1e-12)
+        assert got[0] == x[0]
+    smooth = np.cumsum(rng.uniform(-0.5, 0.5, 100))  # no step reaches half a turn: nothing changes, bit for bit
+    assert angles.unwrap_sequence(smooth).tobytes() == smooth.tobytes() == np.unwrap(smooth).tobytes()
+
+
+def test_unwrap_sequence_is_the_repeated_unwrap_of_each_sample():
+    x = angles.ssa(np.cumsum(np.random.default_rng(4).normal(0.0, 2.0, 200)))
+    out = [x[0]]
+    for v in x[1:]:
+        out.append(float(angles.unwrap(v, out[-1])))
+    np.testing.assert_allclose(angles.unwrap_sequence(x), out, rtol=0.0, atol=1e-12)
+
+
+def test_unwrap_sequence_half_turn_step_is_plus_pi_in_both_directions():
+    assert list(angles.unwrap_sequence([0.0, np.pi])) == [0.0, np.pi]
+    got = angles.unwrap_sequence([0.0, -np.pi])  # numpy.unwrap keeps -pi; the package wrap counts it as +pi
+    assert got[0] == 0.0 and abs(got[1] - np.pi) < 1e-15
+    assert list(angles.unwrap_sequence([0.0, 180.0, 0.0, -180.0], unit="deg")) == [0.0, 180.0, 360.0, 540.0]
+
+
+def test_unwrap_sequence_degrees_axis_and_short_inputs():
+    x = np.array([[170.0, -170.0, -160.0], [10.0, 350.0, 340.0]])
+    np.testing.assert_array_equal(angles.unwrap_sequence(x, unit="deg"), [[170.0, 190.0, 200.0], [10.0, -10.0, -20.0]])
+    np.testing.assert_array_equal(
+        angles.unwrap_sequence(x.T, axis=0, unit="deg"), np.array([[170.0, 190.0, 200.0], [10.0, -10.0, -20.0]]).T
+    )
+    np.testing.assert_allclose(angles.unwrap_sequence(np.radians(x), axis=-1), np.radians(angles.unwrap_sequence(x, unit="deg")))
+    assert angles.unwrap_sequence([]).shape == (0,) and list(angles.unwrap_sequence([2.5])) == [2.5]
+    assert angles.unwrap_sequence(np.zeros((3, 1))).shape == (3, 1)
+    src = np.array([0.0, 6.0, 12.0])
+    angles.unwrap_sequence(src)
+    assert list(src) == [0.0, 6.0, 12.0]  # the input is not modified
+    with pytest.raises(ValueError):
+        angles.unwrap_sequence(1.0)
+    with pytest.raises(ValueError):
+        angles.unwrap_sequence([1.0, 2.0], unit="grad")
+    with pytest.raises(ValueError):
+        angles.unwrap_sequence([1.0, 2.0], axis=1)
+
+
+def test_unwrap_sequence_casadi_twin_and_namespace():
+    import casadi as ca
+    from more_transformations.casadi import angles as angles_ca
+
+    x = angles.ssa(np.cumsum(np.random.default_rng(5).normal(0.0, 2.0, 120)))
+    np.testing.assert_allclose(np.array(ca.DM(angles_ca.unwrap_sequence(x))).ravel(), angles.unwrap_sequence(x), rtol=0.0, atol=1e-12)
+    d = np.degrees(x)
+    np.testing.assert_allclose(np.array(ca.DM(angles_ca.unwrap_sequence(d, unit="deg"))).ravel(), angles.unwrap_sequence(d, unit="deg"), rtol=0.0, atol=1e-10)
+    s = ca.SX.sym("s", 6)
+    f = ca.Function("f", [s], [angles_ca.unwrap_sequence(s)])
+    np.testing.assert_allclose(np.array(f(x[:6])).ravel(), angles.unwrap_sequence(x[:6]), rtol=0.0, atol=1e-12)
+    with pytest.raises(ValueError):
+        angles_ca.unwrap_sequence(x, axis=1)
+    assert angles.Angles.unwrap_sequence is angles.unwrap_sequence

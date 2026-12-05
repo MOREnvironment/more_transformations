@@ -60,6 +60,7 @@ from more_transformations._units import check_unit, from_rad as _from_rad, to_ra
 from more_transformations.constants import GRAVITY_EQUATOR, GRAVITY_K, HEIGHT_MIN, WGS84_A, WGS84_B, WGS84_E2
 from more_transformations.kernels.angles import wrap_0_2pi, wrap_0_360
 from more_transformations.kernels.ecef import earth_rate_ned as _earth_rate_ned_kernel
+from more_transformations.kernels.ecef import meridian_radius as _meridian_radius
 from more_transformations.kernels.ecef import prime_vertical_radius as _prime_vertical_radius
 
 __all__ = [
@@ -859,7 +860,7 @@ def radii_of_curvature(lat: ArrayLike, *, unit: str = "deg") -> tuple[float | ND
     """
     mu = _to_rad(lat, unit)
     Rn = _prime_vertical_radius(mu)  # (Farrell 2008, eq. 2.7, p. 32)
-    Rm = Rn * ((1 - WGS84_E2) / (1 - WGS84_E2 * np.sin(mu) ** 2))  # (Farrell 2008, eq. 2.6, p. 32)
+    Rm = _meridian_radius(mu)  # (Farrell 2008, eq. 2.6, p. 32)
     return Rn, Rm
 
 

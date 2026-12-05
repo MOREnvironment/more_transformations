@@ -589,3 +589,118 @@ def test_package_and_kernels_work_without_numba():
     assert "ok without numba" in r.stdout
 
 
+
+
+# ----------------------------------------------------------------------
+# 1.1.1: roll_pitch_from_acc, roll_of, meridian_radius, transport_rate_ned
+# ----------------------------------------------------------------------
+def test_roll_pitch_from_acc_inverts_the_forward_model_f_equals_Rbn_transpose_times_minus_g():
+    rng = np.random.default_rng(7)
+    phi = rng.uniform(-np.pi, np.pi, 500)
+    theta = rng.uniform(-np.pi / 2 + 1e-3, np.pi / 2 - 1e-3, 500)
+    g = rng.uniform(0.5, 12.0, 500)
+    for p, t, gg in zip(phi, theta, g):
+        f = np.array(K.ned_to_body(p, t, 0.7, 0.0, 0.0, -gg))  # R_bn^T (0, 0, -g), any yaw
+        assert np.allclose(f, [gg * np.sin(t), -gg * np.cos(t) * np.sin(p), -gg * np.cos(t) * np.cos(p)], atol=1e-12)
+        p2, t2 = K.roll_pitch_from_acc(*f)
+        assert abs(K.ssa(p2 - p)) < 1e-9 and abs(t2 - t) < 1e-9
+        assert -np.pi < p2 <= np.pi
+
+
+def test_roll_pitch_from_acc_edges_and_the_public_function():
+    from more_transformations import attitude_determination as ad
+
+    assert K.roll_pitch_from_acc(0.0, 0.0, -9.81) == (0.0, 0.0)  # level
+    assert K.roll_pitch_from_acc(0.0, 0.0, 9.81)[0] == np.pi  # upside down, fy = +0.0: pi, not -pi
+    assert K.roll_pitch_from_acc(0.0, -0.0, 9.81)[0] == np.pi
+    assert ad.roll_pitch_from_acc([0.0, 0.0, 9.81])[0] == -np.pi  # the public function is unchanged
+    assert K.roll_pitch_from_acc(9.81, 0.0, 0.0)[1] == np.pi / 2  # nose up
+    F = vectors(300)
+    for f in F:
+        phi, theta = ad.roll_pitch_from_acc(f)
+        assert K.roll_pitch_from_acc(*f) == (phi, theta)
+
+
+def test_roll_pitch_from_acc_compiled_equals_plain_and_takes_arrays():
+    numba = pytest.importorskip("numba")
+    compiled = numba.njit(K.roll_pitch_from_acc)
+    for f in vectors(200):
+        _assert_compiled_equals_plain(compiled(*f), K.roll_pitch_from_acc(*f), tuple(f))
+    F = vectors(50)
+    phi, theta = K.roll_pitch_from_acc(F[:, 0], F[:, 1], F[:, 2])
+    assert np.array_equal(phi, [K.roll_pitch_from_acc(*f)[0] for f in F])
+
+
+def test_roll_of_is_the_inverse_of_the_planar_rotation_about_x():
+    rng = np.random.default_rng(8)
+    for gamma in np.concatenate([rng.uniform(-np.pi, np.pi, 500), [0.0, np.pi, np.pi / 2, -np.pi / 2, 1e-12]]):
+        c, _, s, _ = K.Rx_planar_entries(gamma)  # first column: the image of the y axis
+        r = rng.uniform(0.1, 50.0)
+        assert abs(K.ssa(K.roll_of(r * c, r * s) - gamma)) < 1e-12
+        assert -np.pi < K.roll_of(r * c, r * s) <= np.pi
+        y, z = rng.normal(size=2)
+        a, b = K.Rx_planar_entries(K.roll_of(y, z))[::2]
+        assert np.allclose([a, b], np.array([y, z]) / np.hypot(y, z), atol=1e-15)
+
+
+def test_roll_of_edges_and_the_course_convention():
+    assert K.roll_of(1.0, 0.0) == 0.0 and K.roll_of(0.0, 1.0) == np.pi / 2 and K.roll_of(0.0, -1.0) == -np.pi / 2
+    assert K.roll_of(-1.0, 0.0) == np.pi and K.roll_of(-1.0, -0.0) == np.pi  # pi included, -pi not
+    assert K.roll_of(0.0, 0.0) == 0.0 and K.roll_of(-0.0, -0.0) == 0.0 and K.roll_of(-0.0, 0.0) == 0.0
+    for a, b in vectors(100)[:, :2]:
+        assert K.roll_of(a, b) == K.course_of(a, b)  # atan2(second, first) of the plane, the same map
+
+
+def test_meridian_radius_is_the_second_result_of_radii_of_curvature_bit_for_bit():
+    mu = np.concatenate([np.linspace(-np.pi / 2, np.pi / 2, 721), RNG.uniform(-np.pi / 2, np.pi / 2, 300)])
+    assert np.array_equal(K.meridian_radius(mu), ecef.radii_of_curvature(mu, unit="rad")[1])
+    assert all(K.meridian_radius(float(m)) == float(ecef.radii_of_curvature(float(m), unit="rad")[1]) for m in mu)
+    assert round(K.meridian_radius(0.0), 1) == 6335439.3
+
+
+def test_transport_rate_ned_equals_the_rate_of_change_of_latitude_and_longitude():
+    rng = np.random.default_rng(9)
+    for _ in range(500):
+        mu = rng.uniform(-1.5, 1.5)
+        h = rng.uniform(-50.0, 5000.0)
+        v_n, v_e = rng.uniform(-30.0, 30.0, 2)
+        R_N, R_M = ecef.radii_of_curvature(mu, unit="rad")
+        mu_dot = v_n / (R_M + h)
+        lam_dot = v_e / ((R_N + h) * np.cos(mu))
+        expected = [lam_dot * np.cos(mu), -mu_dot, -lam_dot * np.sin(mu)]
+        np.testing.assert_allclose(K.transport_rate_ned(mu, h, v_n, v_e), expected, rtol=1e-13, atol=1e-18)
+
+
+def test_transport_rate_ned_signs_and_zero_velocity():
+    assert all(x == 0.0 for x in K.transport_rate_ned(0.3, 10.0, 0.0, 0.0))
+    north = K.transport_rate_ned(0.0, 0.0, 10.0, 0.0)  # at the equator, moving north: turn about -east
+    assert north[0] == 0.0 and north[1] < 0.0 and north[2] == 0.0
+    east = K.transport_rate_ned(0.0, 0.0, 0.0, 10.0)  # at the equator, moving east: turn about +north
+    assert east[0] > 0.0 and east[1] == 0.0 and east[2] == 0.0
+    # eastward at the north pole side: down component negative at positive latitude
+    assert K.transport_rate_ned(1.0, 0.0, 0.0, 10.0)[2] < 0.0
+    # the height enters through N + h and R_M + h
+    assert K.transport_rate_ned(0.4, 1000.0, 5.0, 5.0)[0] < K.transport_rate_ned(0.4, 0.0, 5.0, 5.0)[0]
+
+
+def test_new_kernels_compile_and_equal_plain():
+    numba = pytest.importorskip("numba")
+    rng = np.random.default_rng(10)
+    cases = [(rng.uniform(-1.5, 1.5), rng.uniform(-50.0, 5000.0), *rng.uniform(-30.0, 30.0, 2)) for _ in range(100)]
+    compiled = numba.njit(K.transport_rate_ned)
+    compiled_m = numba.njit(K.meridian_radius)
+    compiled_r = numba.njit(K.roll_of)
+    for c in cases:
+        _assert_compiled_equals_plain(compiled(*c), K.transport_rate_ned(*c), c)
+        _assert_compiled_equals_plain(compiled_m(c[0]), K.meridian_radius(c[0]), c)
+        _assert_compiled_equals_plain(compiled_r(c[2], c[3]), K.roll_of(c[2], c[3]), c)
+
+    @numba.njit
+    def step(mu, h, v_n, v_e, fx, fy, fz):
+        w = K.transport_rate_ned(mu, h, v_n, v_e)
+        e = K.earth_rate_ned(mu)
+        phi, theta = K.roll_pitch_from_acc(fx, fy, fz)
+        return w[0] + e[0], K.roll_of(fy, fz), phi, theta
+
+    out = step(0.5, 10.0, 3.0, 4.0, 1.0, 2.0, -9.0)
+    assert len(out) == 4 and np.all(np.isfinite(out))

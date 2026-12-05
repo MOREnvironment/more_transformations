@@ -13,6 +13,9 @@ Equations (keys in References):
   directions. It is evaluated as ``fmod(x, T)`` followed by one period of correction (no
   source equation; a software form of the definition, see ``ssa``), as are
   ``ssa_deg`` (``T = 360``), ``wrap_0_2pi`` and ``wrap_0_360`` (``[0, T)``).
+* ``roll_of(y, z) = ssa(atan2(z, y))``, the angle about x of a direction in
+  the (y, z) plane: the inverse of ``Rx`` restricted to that plane,
+  ``[[c, -s], [s, c]]`` (Fossen 2011, eq. 2.15, p. 22).
 
 Every function also takes NumPy arrays in a plain Python call (the
 arithmetic is elementwise); under ``numba.njit`` it is typed for the scalars
@@ -21,7 +24,8 @@ it is called with.
 References
 ----------
 - Fossen, T. I. (2011). *Handbook of Marine Craft Hydrodynamics and Motion
-  Control*, 1st ed. John Wiley & Sons, Chichester. Ch. 2, Property 2.1, p. 20.
+  Control*, 1st ed. John Wiley & Sons, Chichester. Ch. 2, Property 2.1, p. 20;
+  eq. 2.15, p. 22.
 """
 
 from __future__ import annotations
@@ -125,6 +129,27 @@ def course_of(n: Real, e: Real) -> Real:
     """
     nonzero = (n != 0.0) | (e != 0.0)  # -0.0 compares equal to 0.0
     return ssa(np.arctan2(e, n)) * nonzero  # (Fossen 2011, Def. 2.4: angle from x_n); ssa: (-pi, pi]
+
+
+@compile_ready
+def roll_of(y: Real, z: Real) -> Real:
+    """
+    Angle about the x axis of the vector ``(y, z)`` in the plane normal to x,
+    ``gamma = ssa(atan2(z, y))`` [rad], in ``(-pi, pi]``: the rotation about x
+    that takes the y axis onto the direction of ``(y, z)``. The inverse of the
+    rotation about x of ``Rx_planar_entries``, as ``course_of`` is the inverse
+    of ``course_tangent``: ``Rx_planar_entries(gamma)`` applied to ``(1, 0)``
+    gives ``(cos gamma, sin gamma) = (y, z) / sqrt(y^2 + z^2)``.
+
+    Derivation. ``Rx(gamma)`` restricted to the (y, z) plane is ``[[c, -s],
+    [s, c]]`` (Fossen 2011, eq. 2.15, p. 22), so it takes ``(1, 0)`` to
+    ``(c, s)``; ``(y, z) = r (c, s)`` with ``r >= 0`` gives ``gamma =
+    atan2(z, y)``. The ``ssa`` turns ``atan2(-0.0, y < 0) = -pi`` into ``pi``.
+    Zero vector (both components zero, of either sign): the direction is
+    undefined and 0 is returned (a convention, as in ``course_of``).
+    """
+    nonzero = (y != 0.0) | (z != 0.0)  # -0.0 compares equal to 0.0
+    return ssa(np.arctan2(z, y)) * nonzero  # (Fossen 2011, eq. 2.15, p. 22, inverted); ssa: (-pi, pi]
 
 
 @compile_ready

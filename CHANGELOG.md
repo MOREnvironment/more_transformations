@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.1.1 (unreleased)
+
+Additions only: four forms that a compiled simulation loop still computed by
+hand. No existing function changes its signature, its input checks or its
+returned values; the tests of 1.1.0 pass unchanged.
+
+### Added
+- `angles.unwrap_sequence(x, *, axis=-1, unit="rad")`, with a CasADi twin for a
+  vector: the cumulative unwrap of a whole angle sequence, the array form of
+  `angles.unwrap`. It has the structure of `numpy.unwrap` (corrections
+  `ssa(dx) - dx` for steps of at least half a turn, summed and added to `x`),
+  with the package wrap: a step of exactly `-pi` counts as `+pi`. It equals
+  `numpy.unwrap` to rounding (the step is reduced exactly by `fmod`, not by
+  `mod(dx + pi, 2 pi)`).
+- `kernels.roll_pitch_from_acc(fx, fy, fz)`: roll and pitch of a body at rest
+  from the specific force in BODY (FRD), NED, `phi = atan2(-fy, -fz)` wrapped
+  into `(-pi, pi]`, `theta = atan2(fx, sqrt(fy^2 + fz^2))` (Fossen 2011,
+  eqs. 11.268-11.269, p. 337). It differs from
+  `attitude_determination.roll_pitch_from_acc` in one input class: for
+  `fy = +0.0`, `fz > 0` the kernel returns `phi = pi` where the public function
+  returns `-pi` (unchanged).
+- `kernels.roll_of(y, z)`: the angle `ssa(atan2(z, y))` about the x axis of a
+  direction in the plane normal to x, the inverse of `kernels.Rx_planar_entries`
+  as `course_of` is the inverse of `course_tangent`; the zero vector gives 0.
+- `kernels.meridian_radius(mu)`: the meridian radius of curvature (Farrell 2008,
+  eq. 2.6, p. 32); `ecef.radii_of_curvature` now takes its second result from it,
+  with the same bits.
+- `kernels.transport_rate_ned(mu, h, v_n, v_e)`: the transport rate `w_en^n` in
+  NED, `(v_e / (N + h), -v_n / (R_M + h), -v_e tan(mu) / (N + h))`, derived from
+  the latitude and longitude rates.
+- Tests: each new form against its inverse or its derivation, the kernels
+  compiled against plain, and `meridian_radius` against
+  `ecef.radii_of_curvature` bit for bit.
+
 ## 1.1.0 (2026-12-05)
 
 Compile-ready kernels for the rotation-vector and quaternion operations, so a

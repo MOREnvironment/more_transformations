@@ -18,6 +18,7 @@ Signatures:
 - ``ecef.ecef_to_llh(..., iterations=4)`` takes a fixed number of latitude
   iterations instead of the tolerance ``tol``.
 - ``angles.circular_mean`` has no ``axis`` argument.
+- ``angles.unwrap_sequence`` takes a vector only: its ``axis`` must be ``-1`` or ``0``.
 - ``linalg.symmetrize`` has no ``inplace`` argument.
 - ``linalg.safe_inverse`` has no ``rcond`` argument.
 
