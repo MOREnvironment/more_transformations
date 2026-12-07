@@ -61,7 +61,7 @@ pip install more-transformations
 To install from a release tag:
 
 ```bash
-pip install "more-transformations @ git+https://github.com/MOREnvironment/more_transformations.git@v1.1.2"
+pip install "more-transformations @ git+https://github.com/MOREnvironment/more_transformations.git@v1.1.3"
 ```
 
 The same line goes into a `pyproject.toml` dependency list. Pin a release, not a branch or a commit. The version comes

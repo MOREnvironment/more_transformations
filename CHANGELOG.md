@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.1.3 (2026-12-07)
+
+Two keyword options that a model library needed, and one fix of a CasADi twin.
+No existing call changes its result: both options default to the 1.1.2
+behaviour.
+
+### Added
+- `angles.circular_mean(..., signed_weights=False)`, also in the CasADi twin:
+  with `signed_weights=True` the weights may have either sign, as the
+  sigma-point weights of the unscented transform do (Julier and Uhlmann 2004,
+  sec. III-A, eqs. 8-9, p. 405); the mean is `atan2(sum w sin a, sum w cos a)`.
+  The weights are scaled by their largest magnitude and the undefined-direction
+  test uses `sum |w|`; for non-negative weights both are the 1.1.2 values, so
+  the results are the same bits.
+- `attitude_determination.pitch_heading_from_baseline(..., length=None)`, also
+  in the CasADi twin: the true baseline length. The measured baseline is then
+  used for its direction only, its down component taken at the true length
+  (`b_d length / |b_ned|`), as the measured length carries the receiver noise
+  (Teunissen 2010, eq. 2, p. 435). The pitch, and through it the heading,
+  change; with `length=None` nothing does.
+
+### Fixed
+- CasADi `angles.circular_mean` divided the weights by `max(w)`: for weights
+  that are all negative that turned the mean by `pi`. It now divides by the
+  largest magnitude, as the NumPy form, and a numeric negative weight raises
+  `ValueError` unless `signed_weights=True` (the documentation said negative
+  weights do not raise; the NumPy form always raised).
+
+### Removed
+- The 0.x material: the 0.x line was never public. The 0.x sections of this
+  changelog, the migration page of the documentation and its README section.
+
 ## 1.1.2 (2026-12-07)
 
 One fix of the angle reduction in radians. No function changes its signature or

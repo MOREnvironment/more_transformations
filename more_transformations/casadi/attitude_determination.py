@@ -173,7 +173,9 @@ def tilt_compensated_heading(
     return _wrap_pm_pi(ca.atan2(-hy, hx) + declination)
 
 
-def pitch_heading_from_baseline(b_ned: CasadiLike, b_body: CasadiLike) -> tuple[Casadi, Casadi]:
+def pitch_heading_from_baseline(
+    b_ned: CasadiLike, b_body: CasadiLike, *, length: CasadiLike | None = None
+) -> tuple[Casadi, Casadi]:
     """Pitch and heading from a two-antenna baseline, with the roll taken as 0.
 
     Parameters
@@ -182,6 +184,9 @@ def pitch_heading_from_baseline(b_ned: CasadiLike, b_body: CasadiLike) -> tuple[
         The baseline in NED, three elements [m].
     b_body : SX, MX, DM or sequence
         The same baseline in BODY, three elements [m]; not along the body y axis.
+    length : SX, MX, DM or float, optional
+        The true baseline length [m], keyword only: the down component of ``b_ned`` is taken at this
+        length, ``b_d length / |b_ned|``; ``None`` uses ``b_ned`` as measured.
 
     Returns
     -------
@@ -192,7 +197,8 @@ def pitch_heading_from_baseline(b_ned: CasadiLike, b_body: CasadiLike) -> tuple[
     Raises
     ------
     ValueError
-        If an argument does not have three elements, or a numeric ``b_body`` lies along the body y axis
+        If an argument does not have three elements, or a numeric ``b_body`` lies along the body y axis,
+        or a numeric ``length`` is not finite and positive, or a numeric ``b_ned`` is zero with ``length``
         (not checked in a graph).
     TypeError
         If an argument is not a number or a sequence of numbers.
@@ -200,20 +206,34 @@ def pitch_heading_from_baseline(b_ned: CasadiLike, b_body: CasadiLike) -> tuple[
     Notes
     -----
     Twin of `more_transformations.attitude_determination.pitch_heading_from_baseline`; no batch form.
+    With ``length`` the result does not depend on the measured length of ``b_ned``, only on its
+    direction.
 
     References
     ----------
     .. [1] Fossen (2011), eq. 2.18, p. 22.
     .. [2] Groves, P. D. (2013). *Principles of GNSS, Inertial, and Multisensor Integrated Navigation
        Systems*, 2nd ed. Artech House: attitude from two GNSS antennas (no equation number).
+    .. [3] Teunissen, P. J. G. (2010). Integer least-squares theory for the GNSS compass. *Journal of
+       Geodesy*, 84(7), 433-447: heading and elevation of the baseline, eq. (2), p. 435; the a priori
+       known baseline length of the GNSS compass, sec. 1, p. 434.
     """
     bn, bb = _vec(b_ned, 3, "b_ned"), _vec(b_body, 3, "b_body")
+    b_d = bn[2]
+    if length is not None:
+        L = _finite_scalar(length, "length")
+        if not isinstance(L, (ca.SX, ca.MX)) and not float(L) > 0.0:
+            raise ValueError(f"length must be positive, got {float(L)}")
+        n = ca.norm_2(bn)
+        if isinstance(n, ca.DM) and float(n) == 0.0:
+            raise ValueError("b_ned is zero: its direction, and so the scaled down component, is undefined")
+        b_d = b_d * L / n  # the down component at the true length
     r = ca.hypot(bb[0], bb[2])
     if isinstance(r, ca.DM) and float(r) == 0.0:
         raise ValueError("b_body lies along the body y axis: the pitch is not determined")
     a = ca.atan2(bb[2], bb[0])
     r_safe = ca.if_else(r > 0.0, r, 1.0)
-    s = ca.asin(ca.fmin(1.0, ca.fmax(-1.0, bn[2] / r_safe)))
+    s = ca.asin(ca.fmin(1.0, ca.fmax(-1.0, b_d / r_safe)))
     th1, th2 = _wrap_pm_pi(a - s), _wrap_pm_pi(a - math.pi + s)
     theta = ca.if_else(ca.fabs(th1) <= ca.fabs(th2), th1, th2)
     psi = _wrap_pm_pi(ca.atan2(bn[1], bn[0]) - ca.atan2(bb[1], bb[0] * ca.cos(theta) + bb[2] * ca.sin(theta)))

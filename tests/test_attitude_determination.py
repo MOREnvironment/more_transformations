@@ -120,3 +120,36 @@ def test_the_roll_from_the_specific_force_is_pi_not_minus_pi_upside_down_numpy_a
     assert attitude_determination.roll_pitch_from_acc([0.0, 0.0, 9.81])[0] == np.pi
     assert attitude_determination.roll_pitch_yaw_static([0.0, 0.0, 9.81], [0.2, 0.0, 0.4])[0] == np.pi
 
+
+
+def test_pitch_heading_from_baseline_with_the_true_length_uses_the_measured_direction_only():
+    """With ``length`` the measured baseline counts by its direction: a constructed attitude is recovered from a
+    baseline of any measured length (Teunissen 2010, eq. 2). The heading changes with the length through the pitch
+    (``psi = atan2(b_e, b_n) - atan2(by, bx cos theta + bz sin theta)``)."""
+    from more_transformations.casadi import attitude_determination as ad_ca
+
+    theta, psi = -0.3, 2.9
+    b_body = np.array([2.0, 0.4, -0.1])
+    L = float(np.linalg.norm(b_body))
+    b_true = euler.R_bn(0.0, theta, psi) @ b_body
+    for k in (0.97, 1.0, 1.03):  # the measured length off by -3 %, 0, +3 %: the direction is exact
+        t, p = attitude_determination.pitch_heading_from_baseline(k * b_true, b_body, length=L)
+        assert abs(t - theta) < 1e-14 and abs(p - psi) < 1e-14
+    # without the length, a measured length off by 3 % moves the pitch, and through it the heading
+    t_measured, p_measured = attitude_determination.pitch_heading_from_baseline(1.03 * b_true, b_body)
+    assert abs(t_measured - theta) > 1e-3 and abs(p_measured - psi) > 1e-4
+    # a batch with one length per row, and the CasADi twin
+    B = np.stack([0.97 * b_true, 1.03 * b_true])
+    t, p = attitude_determination.pitch_heading_from_baseline(B, np.stack([b_body, b_body]), length=[L, L])
+    assert np.all(np.abs(t - theta) < 1e-14) and np.all(np.abs(p - psi) < 1e-14)
+    t_ca, p_ca = ad_ca.pitch_heading_from_baseline(1.03 * b_true, b_body, length=L)
+    assert abs(float(t_ca) - theta) < 1e-14 and abs(float(p_ca) - psi) < 1e-14
+    for bad in (0.0, -1.0, np.nan, np.inf):
+        with pytest.raises(ValueError):
+            attitude_determination.pitch_heading_from_baseline(b_true, b_body, length=bad)
+        with pytest.raises(ValueError):
+            ad_ca.pitch_heading_from_baseline(b_true, b_body, length=bad)
+    with pytest.raises(ValueError):
+        attitude_determination.pitch_heading_from_baseline([0.0, 0.0, 0.0], b_body, length=L)
+    with pytest.raises(ValueError):
+        ad_ca.pitch_heading_from_baseline([0.0, 0.0, 0.0], b_body, length=L)

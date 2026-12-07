@@ -332,12 +332,13 @@ def circular_mean(
     weights: Optional[ArrayLike] = None,
     *,
     axis: Optional[int] = None,
+    signed_weights: bool = False,
 ) -> float | NDArray[np.float64]:
     """Circular (weighted) mean of angles, in radians.
 
     ``atan2(sum w sin a, sum w cos a)`` wrapped to (-pi, pi]. The weights are
-    first divided by their largest value (over ``axis``), which leaves the mean
-    unchanged and keeps the sums finite for any finite weights. One mean per call:
+    first divided by their largest magnitude (over ``axis``), which leaves the
+    mean unchanged and keeps the sums finite for any finite weights. One mean per call:
     the angles along ``axis`` are the samples of that problem (``axis=-1`` of an array gives one mean
     per row).
 
@@ -346,23 +347,29 @@ def circular_mean(
     x : array_like
         Angles [rad].
     weights : array_like, optional
-        Non-negative weights, broadcast to ``x``; equal by default. They need
-        not sum to 1.
+        Weights, broadcast to ``x``; equal by default. They need not sum to 1.
+        Non-negative unless ``signed_weights`` is true.
     axis : int, optional
         Axis to reduce, as in NumPy; ``None`` reduces all elements.
+    signed_weights : bool, optional
+        Accept weights of either sign, keyword only. The sigma-point weights
+        of the unscented transform "can be positive or negative", and the
+        statistics of a function of the state are the weighted sums of its
+        values at the sigma points [2]_; the mean of an angle is then the
+        ``atan2`` of the weighted sums of its sine and cosine.
 
     Returns
     -------
     float or numpy.ndarray
         The mean direction [rad]; a float when all elements are reduced.
         When the resultant length of the scaled weights is at most
-        ``1e-12 * sum(w)`` (for example ``[0, pi]``), or all weights are zero,
-        the direction is undefined and 0.0 is returned.
+        ``1e-12 * sum(|w|)`` (for example ``[0, pi]``), or all weights are
+        zero, the direction is undefined and 0.0 is returned.
 
     Raises
     ------
     ValueError
-        If a weight is negative.
+        If a weight is negative and ``signed_weights`` is false.
 
     Notes
     -----
@@ -373,6 +380,8 @@ def circular_mean(
     References
     ----------
     .. [1] Mardia, K. V., Jupp, P. E. (2000). *Directional Statistics*. Wiley. Chapter 2.
+    .. [2] Julier, S. J., Uhlmann, J. K. (2004). Unscented filtering and nonlinear estimation.
+       *Proceedings of the IEEE*, 92(3), 401-422, sec. III-A, eqs. (8)-(9), p. 405.
 
     Examples
     --------
@@ -385,13 +394,15 @@ def circular_mean(
     """
     a = _as_float(x)
     w = np.ones_like(a) if weights is None else np.broadcast_to(_as_float(weights), a.shape)
-    if np.any(w < 0.0):
-        raise ValueError("weights must be non-negative")
-    w_max = np.max(w, axis=axis, keepdims=True)
+    if not isinstance(signed_weights, bool):
+        raise TypeError("signed_weights must be True or False")
+    if not signed_weights and np.any(w < 0.0):
+        raise ValueError("weights must be non-negative (signed_weights=True accepts either sign)")
+    w_max = np.max(np.abs(w), axis=axis, keepdims=True)  # max(w) for non-negative weights
     w = np.divide(w, w_max, out=np.zeros(a.shape), where=w_max > 0.0)  # scale-free mean
     S = np.sum(w * np.sin(a), axis=axis)
     C = np.sum(w * np.cos(a), axis=axis)
-    W = np.sum(w, axis=axis)
+    W = np.sum(np.abs(w), axis=axis)  # sum(w) for non-negative weights
     defined = np.hypot(S, C) > 1e-12 * W
     m = np.where(defined, _ssa(np.arctan2(S, C)), 0.0)  # (-pi, pi]
     return float(m) if m.ndim == 0 else m

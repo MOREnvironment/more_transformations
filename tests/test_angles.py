@@ -340,3 +340,34 @@ def test_the_casadi_twins_keep_the_low_part_in_symbolic_expressions():
         out = ca.Function("f", [s], [angles_ca.ssa(s), angles_ca.wrap_0_2pi(s)])(x)
         assert np.array_equal(np.array(out[0]).ravel(), angles.ssa(x))
         assert np.array_equal(np.array(out[1]).ravel(), angles.wrap_0_2pi(x))
+
+
+def test_circular_mean_with_signed_weights_is_the_direction_of_the_signed_weighted_resultant():
+    """Unscented-transform weights may be negative (Julier and Uhlmann 2004, eq. 8): with ``signed_weights`` the mean
+    is ``atan2(sum w sin a, sum w cos a)`` for any signs; non-negative weights give the same bits either way."""
+    from more_transformations.casadi import angles as angles_ca
+
+    rng = np.random.default_rng(31)
+    n, alpha, kappa = 3, 0.5, 0.0
+    lam = alpha**2 * (n + kappa) - n
+    w = np.r_[lam / (n + lam), np.full(2 * n, 0.5 / (n + lam))]  # the scaled-UT mean weights: w[0] < 0, sum 1
+    assert w[0] < 0.0 and abs(w.sum() - 1.0) < 1e-12
+    for _ in range(50):
+        a = rng.uniform(-np.pi, np.pi) + rng.normal(0.0, 0.4, w.size)
+        m = angles.circular_mean(a, w, signed_weights=True)
+        assert abs(angles.ssa(m - np.arctan2(w @ np.sin(a), w @ np.cos(a)))) < 1e-14
+        d = rng.uniform(-np.pi, np.pi)  # a rotation of every angle rotates the mean
+        assert abs(angles.ssa(angles.circular_mean(a + d, w, signed_weights=True) - (m + d))) < 1e-13
+        assert abs(float(angles_ca.circular_mean(a, w, signed_weights=True)) - m) < 1e-14
+    with pytest.raises(ValueError, match="signed_weights"):
+        angles.circular_mean([0.1, 0.2], [-1.0, 2.0])
+    with pytest.raises(ValueError, match="signed_weights"):
+        angles_ca.circular_mean([0.1, 0.2], [-1.0, 2.0])
+    with pytest.raises(TypeError):
+        angles.circular_mean([0.1, 0.2], signed_weights=1)
+    a, p = rng.uniform(-np.pi, np.pi, (40, 5)), rng.uniform(0.0, 2.0, (40, 5))
+    assert np.array_equal(angles.circular_mean(a, p, axis=-1), angles.circular_mean(a, p, axis=-1, signed_weights=True))
+    # all weights negative: the signed resultant points the other way (the CasADi twin divided by max(w) < 0 and
+    # lost that sign before 1.1.3)
+    assert abs(angles.ssa(angles.circular_mean([0.3], [-1.0], signed_weights=True) - (0.3 + np.pi))) < 1e-15
+    assert abs(angles.ssa(float(angles_ca.circular_mean([0.3], [-1.0], signed_weights=True)) - (0.3 + np.pi))) < 1e-15

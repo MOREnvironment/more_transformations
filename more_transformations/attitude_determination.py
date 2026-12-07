@@ -426,7 +426,9 @@ def tilt_compensated_heading(
     return ssa(np.arctan2(-hy, hx) + declination)  # (Fossen 2011, eqs. 2.15-2.16, p. 22)
 
 
-def pitch_heading_from_baseline(b_ned: ArrayLike, b_body: ArrayLike) -> tuple[FloatOrArray, FloatOrArray]:
+def pitch_heading_from_baseline(
+    b_ned: ArrayLike, b_body: ArrayLike, *, length: Optional[ArrayLike] = None
+) -> tuple[FloatOrArray, FloatOrArray]:
     """Pitch and heading from a two-antenna baseline, with the roll taken as 0.
 
     Parameters
@@ -435,6 +437,11 @@ def pitch_heading_from_baseline(b_ned: ArrayLike, b_body: ArrayLike) -> tuple[Fl
         The baseline from the first to the second antenna in NED [m], from the carrier-phase solution.
     b_body : array_like, shape (3,) or (N, 3)
         The same baseline in BODY, from the antenna positions [m]; not along the body y axis.
+    length : float or array_like, shape (N,), optional
+        The true baseline length [m], keyword only. When given, the down component of ``b_ned``
+        is taken at this length, ``b_d length / |b_ned|``, in place of the measured length
+        ``|b_ned|``, which carries the receiver noise. ``None`` (the default) uses ``b_ned``
+        as measured.
 
     Returns
     -------
@@ -447,7 +454,8 @@ def pitch_heading_from_baseline(b_ned: ArrayLike, b_body: ArrayLike) -> tuple[Fl
     ------
     ValueError
         If an argument does not have three components on its last axis, or ``b_body`` lies along the body y axis, or
-        within ``16 eps |b_body|`` of it in ``hypot(bx, bz)`` (the pitch is then not determined, or only rounding noise).
+        within ``16 eps |b_body|`` of it in ``hypot(bx, bz)`` (the pitch is then not determined, or only rounding noise),
+        or ``length`` is given and is not finite and positive, or ``b_ned`` is zero (no direction to scale).
     TypeError
         If an argument is not a number or a sequence of numbers.
 
@@ -460,12 +468,20 @@ def pitch_heading_from_baseline(b_ned: ArrayLike, b_body: ArrayLike) -> tuple[Fl
     and ``R_z(psi)`` turns it onto ``(b_n, b_e)``, so ``psi = atan2(b_e, b_n) - atan2(by, bx cos(theta) + bz sin(theta))``.
     For ``b_body`` along the body x axis this is ``theta = atan2(-b_d, hypot(b_n, b_e))`` and ``psi = atan2(b_e, b_n)``.
     The lengths of the two baselines are not compared; the ratio ``b_d / r`` is limited to [-1, 1].
+    With ``length`` the measurement is used for its direction only: the down component of the unit
+    vector ``b_ned / |b_ned|`` times the true length, ``b_d length / |b_ned| = length sin(-eps)`` with
+    ``eps`` the elevation of the measured baseline, enters the pitch equation [3]_. The result then does
+    not depend on the measured length: the heading equation uses ``atan2(b_e, b_n)``, which a scaling
+    of ``b_ned`` leaves unchanged, and the pitch.
 
     References
     ----------
     .. [1] Fossen (2011), eq. 2.18, p. 22.
     .. [2] Groves, P. D. (2013). *Principles of GNSS, Inertial, and Multisensor Integrated Navigation
        Systems*, 2nd ed. Artech House: attitude from two GNSS antennas (no equation number).
+    .. [3] Teunissen, P. J. G. (2010). Integer least-squares theory for the GNSS compass. *Journal of
+       Geodesy*, 84(7), 433-447: heading and elevation of the baseline, eq. (2), p. 435; the a priori
+       known baseline length of the GNSS compass, sec. 1, p. 434.
 
     Examples
     --------
@@ -485,8 +501,17 @@ def pitch_heading_from_baseline(b_ned: ArrayLike, b_body: ArrayLike) -> tuple[Fl
     # it also covers r = 0 and b_body = 0.
     if np.any(r <= 16.0 * np.finfo(np.float64).eps * np.linalg.norm(bb, axis=-1)):
         raise ValueError("b_body lies along the body y axis (to rounding): the pitch is not determined")
+    b_d = bn[..., 2]
+    if length is not None:
+        L = np.broadcast_to(_as_float(length), b_d.shape) if np.ndim(length) else _as_float(length)
+        if not np.all(np.isfinite(L) & (L > 0.0)):
+            raise ValueError("length must be finite and positive")
+        n = np.linalg.norm(bn, axis=-1)
+        if np.any(n == 0.0):
+            raise ValueError("b_ned is zero: its direction, and so the scaled down component, is undefined")
+        b_d = b_d * L / n  # the down component at the true length
     a = np.arctan2(bz, bx)
-    s = np.arcsin(np.clip(bn[..., 2] / r, -1.0, 1.0))
+    s = np.arcsin(np.clip(b_d / r, -1.0, 1.0))
     th1, th2 = ssa(a - s), ssa(a - np.pi + s)
     theta = np.where(np.abs(th1) <= np.abs(th2), th1, th2)[()]  # a number for one baseline
     psi = ssa(np.arctan2(bn[..., 1], bn[..., 0]) - np.arctan2(by, bx * np.cos(theta) + bz * np.sin(theta)))

@@ -195,19 +195,21 @@ def unwrap_sequence(x: CasadiLike, *, axis: int = -1, unit: str = "rad") -> Casa
     return ca.vertcat(v[0], v[1:] + ca.cumsum(correction))
 
 
-def circular_mean(x: CasadiLike, weights: CasadiLike | None = None) -> Casadi:
+def circular_mean(x: CasadiLike, weights: CasadiLike | None = None, *, signed_weights: bool = False) -> Casadi:
     """Circular (weighted) mean of a vector of angles, in (-pi, pi].
 
     ``atan2(sum w sin a, sum w cos a)``; 0 when the resultant length is at
-    most ``1e-12 sum(w)`` or all weights are zero.
+    most ``1e-12 sum(|w|)`` or all weights are zero.
 
     Parameters
     ----------
     x : SX, MX, DM or sequence
         Angles [rad].
     weights : SX, MX, DM, float or sequence, optional
-        Non-negative weights (not checked in a graph). A scalar weight applies
-        to every angle.
+        Weights; non-negative unless ``signed_weights`` is true (checked for numeric
+        weights, not in a graph). A scalar weight applies to every angle.
+    signed_weights : bool, optional
+        Accept weights of either sign (the unscented transform), keyword only.
 
     Returns
     -------
@@ -217,13 +219,14 @@ def circular_mean(x: CasadiLike, weights: CasadiLike | None = None) -> Casadi:
     Raises
     ------
     ValueError
-        If ``weights`` does not have the shape of ``x``.
+        If ``weights`` does not have the shape of ``x``, or a numeric weight is
+        negative and ``signed_weights`` is false.
 
     Notes
     -----
     Twin of `more_transformations.angles.circular_mean`. Differences: no
-    ``axis`` argument (the mean is over all elements); negative weights do not
-    raise.
+    ``axis`` argument (the mean is over all elements); symbolic weights are
+    not checked for sign.
 
     The mean direction is the direction of the weighted resultant of the unit vectors
     ``(cos a, sin a)``, ``(sum w cos a, sum w sin a)``; its angle is the
@@ -232,7 +235,11 @@ def circular_mean(x: CasadiLike, weights: CasadiLike | None = None) -> Casadi:
     References
     ----------
     .. [1] Mardia, K. V., Jupp, P. E. (2000). *Directional Statistics*. Wiley. Chapter 2.
+    .. [2] Julier, S. J., Uhlmann, J. K. (2004). Unscented filtering and nonlinear estimation.
+       *Proceedings of the IEEE*, 92(3), 401-422, sec. III-A, eqs. (8)-(9), p. 405.
     """
+    if not isinstance(signed_weights, bool):
+        raise TypeError("signed_weights must be True or False")
     a = as_vector(x)
     if a.shape[0] == 0:
         raise ValueError("x must have at least one angle")
@@ -241,11 +248,15 @@ def circular_mean(x: CasadiLike, weights: CasadiLike | None = None) -> Casadi:
         w = ca.repmat(w, a.shape[0], 1)  # a scalar weight for every angle
     if w.shape != a.shape:
         raise ValueError(f"weights must have the shape of x {a.shape}, got {w.shape}")
-    w_max = ca.mmax(w)
+    if isinstance(w, ca.DM) and not signed_weights and float(ca.mmin(w)) < 0.0:
+        raise ValueError("weights must be non-negative (signed_weights=True accepts either sign)")
+    # scale by the largest magnitude: max(w) for non-negative weights; dividing by a negative max(w) would turn the
+    # mean by pi
+    w_max = ca.mmax(ca.fabs(w))
     w = w / (w_max + (w_max == 0))  # scale-free mean; all-zero weights stay zero
     S = ca.sum1(w * ca.sin(a))
     C = ca.sum1(w * ca.cos(a))
-    W = ca.sum1(w)
+    W = ca.sum1(ca.fabs(w))
     return ca.if_else(ca.hypot(S, C) > 1e-12 * W, _wrap_pm_pi(ca.atan2(S, C)), 0.0)
 
 
