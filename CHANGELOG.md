@@ -66,6 +66,15 @@ ordinary random inputs, is about:
 An argument already in range gives the same bits as 1.1.1 in `ssa`,
 `wrap_0_2pi`, `unwrap`, `unwrap_sequence`, signed `course_of`, `roll_of` and
 the Euler and flow angles.
+- `docs/kernels.rst` said a plain kernel call gives the bits of the compiled
+  call. With the vector extensions of some CPUs (seen on AVX-512 machines,
+  NumPy 2.2 and 2.5) NumPy computes `tan` and `arctan2` with its own vector
+  code, up to 1 ulp from the math library Numba uses, so for `course_of`,
+  `roll_of`, `roll_pitch_from_acc`, `transport_rate_ned` and the kernels
+  calling them this held only elsewhere. The documentation now says so; CI
+  checks bit for bit with every feature NumPy dispatches at run time switched
+  off, and within `4 x 2^-52` relative with them (the first-order bound is `3
+  x 2^-52`), at 65 points per kernel (it checked one).
 - Tests: the reduction against 200-bit values, the in-range identity, the
   large-angle form, and the symbolic CasADi twins against the kernels. Two
   older test values and two doctests that held the reduction by `fl(2 pi)`

@@ -88,7 +88,12 @@ jobs:
       - name: Compile every kernel with numba
         run: |
           cd "$RUNNER_TEMP"
-          "$RUNNER_TEMP/venv/bin/python" "$GITHUB_WORKSPACE/.github/scripts/compile_kernels.py"
+          # bit for bit with NumPy on the math library, as Numba: every feature NumPy dispatches at run time switched
+          # off (its SIMD tan and arctan2 differ from the math library by 1 ulp; docs/kernels.rst)
+          dispatched=$("$RUNNER_TEMP/venv/bin/python" -c "from numpy._core._multiarray_umath import __cpu_dispatch__ as d; print(' '.join(d))")
+          NPY_DISABLE_CPU_FEATURES="$dispatched" "$RUNNER_TEMP/venv/bin/python" "$GITHUB_WORKSPACE/.github/scripts/compile_kernels.py"
+          # on the runner's own CPU features: within 4 x 2^-52, relative (the derivation is in the script)
+          "$RUNNER_TEMP/venv/bin/python" "$GITHUB_WORKSPACE/.github/scripts/compile_kernels.py" --eps 4
 
   typing:
     name: Type check (${{ matrix.numpy }})
