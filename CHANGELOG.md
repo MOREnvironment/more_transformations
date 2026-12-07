@@ -1,5 +1,76 @@
 # Changelog
 
+## 1.1.2 (2026-12-07)
+
+One fix of the angle reduction in radians. No function changes its signature or
+its input checks; returned values change by rounding-level amounts for angles
+outside the range, also in functions that reduce an intermediate angle
+(Changed values below), and at one edge of `wrap_0_2pi`.
+
+### Fixed
+- `angles.ssa` and `angles.wrap_0_2pi` in radians, their kernels
+  (`kernels.ssa`, `kernels.wrap_0_2pi`) and their CasADi twins reduced by the
+  binary64 `2 pi`, `fl(2 pi)`, which is `2.449e-16` short of `2 pi`. For an
+  angle outside the range the result was off by that much per period: more
+  than half an ulp for every result below 4 in magnitude, so for every `ssa`
+  result (for example
+  `ssa(3.529911371762259)` gave `-2.7532739354173272`, 0.55 ulp from the exact
+  `-2.7532739354173277`), and by up to about `2e10` ulps for results near 0
+  (`ssa(2 pi + 1e-10)`; `ssa(fl(2 pi))` gave 0, the exact value is
+  `-2.449e-16`). The 1.1.1 notes said
+  the reduction differs from the true one only beyond about `1e8`; that was
+  wrong. They now reduce by the true `2 pi` in parts (Cody and Waite 1980):
+  `fmod` by `fl(2 pi)` (exact), a whole period moved (exact), and the low part
+  `2 pi - fl(2 pi)`, carried in three parts, subtracted with the rounding of
+  the first subtraction kept, then one rounding. The result is the binary64
+  value nearest the exact `x - 2 pi k`, checked against 200-bit values on
+  365 260 inputs (in range, one and many periods out, up to `8.4e8`, near
+  every `k pi` and `k 2 pi` with `k` up to `2^27`, and their binary64
+  neighbours), for `|x|` below
+  `2^27 fl(2 pi)` (`8.4e8` rad); beyond, the reduction by `fl(2 pi)` alone is
+  kept, with the same bits as 1.1.1 (the sign of zero included). An angle
+  already in range is returned unchanged, as before (the sign of zero
+  included).
+- `ssa`: the range holds the binary64 numbers above `-fl(pi)` up to `fl(pi)`
+  (`ssa(-pi) = pi`, unchanged). An exact result that rounds to `-fl(pi)` now
+  gives the point of the range nearest it on the circle: `fl(pi)` or
+  `-3.1415926535897927`.
+- `wrap_0_2pi`: `fl(2 pi)` is below `2 pi` and so in `[0, 2 pi)`;
+  `wrap_0_2pi(fl(2 pi))` is now `fl(2 pi)` (it was 0, from the reduction by
+  `fl(2 pi)`). An exact value nearer `2 pi` than `fl(2 pi)` still gives 0
+  (`wrap_0_2pi(-1e-20)` is 0).
+- The CasADi twins hold their error-free sums from CasADi's expression
+  simplification (`fmod(x, 1e300)`, the identity), which would otherwise
+  fold them to 0 in an SX or MX expression. The symbolic twins equal the
+  kernels bit for bit except for the sign of a zero result: CasADi's
+  simplifier drops `+ 0.0` and `0.0 - x`, so an SX or MX `ssa(-0.0)` is `+0.0`
+  (as in 1.1.1's twins).
+- The kernels rely on every operation being rounded as written (the
+  error-free sums). They are not to be compiled with `fastmath=True`, which
+  lets the compiler reassociate them away; the module documentation says so.
+
+### Changed values
+Functions that reduce an angle outside the range, also one they compute on
+the way, now return the correctly rounded value where 1.1.1 returned one off
+by about an ulp (far more near 0). The share of results that change, on
+ordinary random inputs, is about:
+- `frames.yaw_to_enu`, `frames.yaw_from_enu`, `frames.euler_to_enu_flu`: 25 %
+  (`pi/2 - yaw` leaves the range for a quarter of the headings).
+- `course_of(..., wrap="positive")`: 25 %.
+- `ecef.bearing_and_range` with a positive bearing: 14 %.
+- `geodesic.bearing_and_range`, `geodesic.destination`: 3 to 6 %.
+- `roll_pitch_yaw_static`, `tilt_compensated_heading`: 1.5 to 6.5 %.
+- `unwrap`: 3.6 % (steps of at least half a turn).
+- `flat_earth.llh_to_ned` across the date line: by up to `1.5e-9` m.
+
+An argument already in range gives the same bits as 1.1.1 in `ssa`,
+`wrap_0_2pi`, `unwrap`, `unwrap_sequence`, signed `course_of`, `roll_of` and
+the Euler and flow angles.
+- Tests: the reduction against 200-bit values, the in-range identity, the
+  large-angle form, and the symbolic CasADi twins against the kernels. Two
+  older test values and two doctests that held the reduction by `fl(2 pi)`
+  are replaced by the exact values.
+
 ## 1.1.1 (2026-12-06)
 
 Four forms that a compiled simulation loop still computed by hand, and one

@@ -17,6 +17,8 @@ from typing import TYPE_CHECKING
 import casadi as ca
 
 from more_transformations.constants import DEG as _DEG
+# the reduction constants (2 pi in parts), shared with the kernels
+from more_transformations.kernels import angles as _KA
 
 if TYPE_CHECKING:
     from typing import Any, TypeAlias
@@ -307,11 +309,43 @@ def _from_rad(angle: CasadiLike, unit: str) -> Casadi:
     return angle / _DEG if unit == "deg" else angle
 
 
+def _held(x: CasadiLike) -> Casadi:
+    """``x`` itself, as a node CasADi's expression simplification does not see through.
+
+    ``fmod(x, 1e300)`` is exact for ``|x| < 1e300`` and keeps ``-0.0`` and ``nan``. An error-free
+    two-sum ``s = a + b``, ``e = b - (s - a)`` is algebraically zero, and CasADi would otherwise
+    fold ``e`` to 0 in a symbolic (SX or MX) expression.
+    """
+    return ca.fmod(x, 1e300)
+
+
 def _wrap_pm_pi(x: CasadiLike) -> Casadi:
-    """Wrap to (-pi, pi]: ``fmod(x, 2 pi)``, plus one period if ``r <= -pi``, minus one if ``r > pi``."""
-    r = ca.fmod(x, 2 * math.pi)
-    r = r + (r <= -math.pi) * (2 * math.pi)
-    return r - (r > math.pi) * (2 * math.pi)
+    """Wrap to (-pi, pi]: the twin of ``kernels.angles.ssa``, the reduction by the true 2 pi in
+    parts (Cody and Waite 1980), the same operations in the same order with the kernel's
+    constants."""
+    r = ca.fmod(x, _KA._T_HI)
+    q = ca.floor((x - r) / _KA._T_HI + 0.5)  # an integer to within rounding, as rint's
+    small = ca.fabs(q) < _KA._Q_EXACT
+    qs = q * small
+    lo = 0.5 * small * _KA._T_LO
+    up = (r - _KA._PI_HI) > qs * _KA._T_LO + lo
+    c = ((r + _KA._PI_HI) <= qs * _KA._T_LO - lo) * 1.0 - up * 1.0
+    r = r - (0.0 - c * _KA._T_HI)
+    n = (q - c) * small + 0.0
+    p1 = n * _KA._L1
+    s = _held(r - p1)  # error-free two-sums, held from simplification
+    b = _held(s - r)
+    e = (r - (s - b)) - (p1 + b)
+    p2 = n * _KA._L2
+    s2 = _held(s - p2)
+    b2 = _held(s2 - s)
+    e2 = (s - (s2 - b2)) - (p2 + b2)
+    tail = ((n * _KA._L3 - e) - e2) + 0.0  # as in the kernel
+    v = _held(s2 - tail)
+    d = (s2 - v) - tail
+    at = (v == -_KA._PI_HI) * 1.0
+    to_pi = at * (d < _KA._MINUS_PI_SPLIT)
+    return v - (0.0 - (to_pi * _KA._T_HI + (at - to_pi) * _KA._U_PI))
 
 
 def _wrap_pm_180(x: CasadiLike) -> Casadi:
@@ -322,11 +356,30 @@ def _wrap_pm_180(x: CasadiLike) -> Casadi:
 
 
 def _wrap_0_2pi(x: CasadiLike) -> Casadi:
-    """Wrap to [0, 2 pi); a tiny negative angle gives 0, never 2 pi."""
-    period = 2 * math.pi
-    r = ca.fmod(x, period)
-    r = r + (r < 0) * period
-    return (r + 0.0) * (r < period)
+    """Wrap to [0, 2 pi): the twin of ``kernels.angles.wrap_0_2pi`` (the same operations, the
+    kernel's constants); a tiny negative angle gives 0."""
+    r = ca.fmod(x, _KA._T_HI)
+    q = ca.floor((x - r) / _KA._T_HI + 0.5)
+    small = ca.fabs(q) < _KA._Q_EXACT
+    qs = q * small
+    c = (r < qs * _KA._T_LO) * 1.0
+    a = c * _KA._T_HI
+    s0 = _held(a + r)  # error-free two-sums, held from simplification
+    e0 = r - (s0 - a)
+    n = (qs - c) * small
+    p1 = n * _KA._L1
+    s1 = _held(s0 - p1)
+    b = _held(s1 - s0)
+    e1 = (s0 - (s1 - b)) - (p1 + b)
+    p2 = n * _KA._L2
+    s = _held(s1 - p2)
+    b2 = _held(s - s1)
+    e2 = (s1 - (s - b2)) - (p2 + b2)
+    tail = ((n * _KA._L3 - e1) - e0) - e2
+    v = s - tail
+    near = (((s - _KA._T_HI) - tail) > 0.5 * _KA._T_LO) * small
+    near_two_pi = near + (s0 >= _KA._T_HI) * (1.0 - small)
+    return (v + 0.0) * (1.0 - near_two_pi)
 
 
 def _wrap_0_360(x: CasadiLike) -> Casadi:

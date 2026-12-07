@@ -7,10 +7,13 @@ Equations:
 
 * ``ssa``: the smallest signed angle in ``(-pi, pi]`` (``(-180, 180]``); pi is
   included and -pi is not, so an angle of exactly half a turn is +pi in both
-  directions. It is evaluated as ``fmod(x, T)`` plus one period of correction, ``T = 2 pi``,
-  so an angle already in range is returned unchanged.
-* ``wrap_0_2pi``: ``fmod(x, T)`` plus ``T`` for a negative remainder, never
-  ``T`` itself.
+  directions. In radians the result is the binary64 number nearest the
+  exact ``x - 2 pi k`` with the true ``2 pi``: the reduction is done in parts
+  (Cody and Waite 1980; see ``ssa``), and an angle already in range is
+  returned unchanged. In degrees the period 360 is exact and ``fmod`` alone
+  reduces it.
+* ``wrap_0_2pi``: the same reduction into ``[0, 2 pi)`` (``[0, 360)``); an
+  exact value nearer ``2 pi`` than the largest binary64 below it gives 0.
 * ``unwrap``: ``previous + ssa(x - previous)``, the sample-by-sample
   continuous angle.
 * ``unwrap_sequence``: the array form of ``unwrap`` for a whole sequence,
@@ -132,23 +135,33 @@ def ssa(x: ArrayLike, *, unit: str = "rad") -> float | NDArray[np.float64]:
 
     Notes
     -----
-    The reduction is ``r = fmod(x, T)``, then ``r += T`` if ``r <= -T/2`` and
-    ``r -= T`` if ``r > T/2``. ``fmod`` is exact, so ``x`` is not rounded
-    before the reduction. In radians ``T`` is the double nearest ``2 pi``, so
-    for ``|x|`` beyond about 1e8 the result differs from a reduction by the
-    true ``2 pi``; the degree form uses the exact periods 180 and 360.
+    In radians the result is the binary64 number nearest the exact
+    ``x - 2 pi k`` for ``|x|`` below ``8.4e8``. The binary64 ``2 pi``,
+    ``T = fl(2 pi)``, is ``2.449e-16`` below ``2 pi``; reducing by ``T``
+    alone (as up to 1.1.1) is off by that much per period, more than half an
+    ulp for every result below 4 in magnitude. So ``r = fmod(x, T)``
+    (exact), a whole ``T`` is added or taken away (exact) to bring the exact
+    value into range, and the remaining ``n (2 pi - T)`` is subtracted with
+    ``2 pi - T`` in three parts and one final rounding (Cody and Waite 1980,
+    [2]_). For ``|x| >= 8.4e8`` the reduction is by ``T`` alone. The binary64
+    ``-pi`` gives ``pi``. The degree form uses the exact periods 180 and 360.
 
     References
     ----------
     .. [1] Fossen, T. I. (2021). *Handbook of Marine Craft Hydrodynamics and Motion
        Control*, 2nd ed. Wiley, Hoboken. Ch. 2 (the smallest signed angle).
+    .. [2] Cody, W. J. and Waite, W. (1980). *Software Manual for the Elementary
+       Functions*. Prentice-Hall, Englewood Cliffs. Ch. 8 (argument reduction).
 
     Examples
     --------
+    The binary64 ``3 * pi / 2`` is not exactly ``3 pi / 2``; its smallest
+    signed angle is ``fl(3 pi / 2) - 2 pi``, not ``-fl(pi) / 2``:
+
     >>> import numpy as np
     >>> from more_transformations import angles
-    >>> float(angles.ssa(3 * np.pi / 2)) == -np.pi / 2
-    True
+    >>> float(angles.ssa(3 * np.pi / 2))
+    -1.5707963267948968
     >>> float(angles.ssa(190.0, unit="deg"))
     -170.0
     """
@@ -182,9 +195,12 @@ def wrap_0_2pi(x: ArrayLike, *, unit: str = "rad") -> float | NDArray[np.float64
     Returns
     -------
     float or numpy.ndarray
-        The angle congruent to ``x`` in ``[0, T)``. The result is never ``T``:
-        for a tiny negative angle, where ``x + T`` rounds to ``T``, 0 is
-        returned. ``nan`` and ``inf`` give ``nan``.
+        The angle congruent to ``x`` in ``[0, 2 pi)`` (``[0, 360)``), the
+        binary64 number nearest the exact value, reduced as in ``ssa``. The
+        binary64 ``2 pi`` lies below ``2 pi`` and is in the range
+        (``wrap_0_2pi(fl(2 pi))`` is ``fl(2 pi)``); an exact value nearer
+        ``2 pi`` (the same point as 0) than it gives 0, so a tiny negative
+        angle gives 0. ``nan`` and ``inf`` give ``nan``.
 
     Raises
     ------

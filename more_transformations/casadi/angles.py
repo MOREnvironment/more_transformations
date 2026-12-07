@@ -88,9 +88,12 @@ def ssa(x: CasadiLike, *, unit: str = "rad") -> Casadi:
 
     Examples
     --------
+    ``4 - 2 pi`` to the nearest binary64 (``4.0 - fl(2 pi)`` would be 1 ulp
+    off):
+
     >>> from more_transformations.casadi import angles
-    >>> float(angles.ssa(4.0)) == 4.0 - 2 * 3.141592653589793
-    True
+    >>> float(angles.ssa(4.0))
+    -2.2831853071795867
     """
     _check_unit(unit)
     x = _arg(x)

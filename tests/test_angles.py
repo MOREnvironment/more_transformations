@@ -6,6 +6,7 @@ from more_transformations import angles
 
 def test_wrap_edge_cases_in_numpy_and_casadi():
     import casadi as ca
+
     from more_transformations.casadi import angles as angles_ca
 
     x = [-4049.512930477243, 1e-17, -np.pi, -1e-16]  # off by 4.5e-13 above pi; tiny angle; -pi; tiny negative
@@ -15,17 +16,25 @@ def test_wrap_edge_cases_in_numpy_and_casadi():
     assert wrapped[1] == 1e-17 and wrapped[2] == np.pi and np.all(np.abs(wrapped) <= np.pi)
     np.testing.assert_array_equal(casadi, wrapped)
     zero_2pi = angles.wrap_0_2pi(np.array([-1e-16, 7.0]))
-    assert zero_2pi[0] == 0.0 and zero_2pi[1] == 7.0 - 2 * np.pi  # never 2 pi
+    # 7 - 2 pi to the nearest binary64 (200-bit value); 7.0 - fl(2 pi) = 0.7168146928204138 is
+    # 1.1.1's, 2.2 ulp off
+    assert zero_2pi[0] == 0.0 and zero_2pi[1] == 0.7168146928204135
     np.testing.assert_array_equal(np.array(ca.DM(angles_ca.wrap_0_2pi([-1e-16, 7.0]))).ravel(), zero_2pi)
 
 
 def test_wrap_reduces_the_original_angle_before_the_period_correction():
     import casadi as ca
+
     from more_transformations.casadi import angles as angles_ca
 
     pi = np.pi
     big = [np.nextafter(pi, 9.0), np.nextafter(-pi, -9.0), 1e16, 1e18, 1e100]
-    expected = [-3.1415926535897927, 3.1415926535897927, 2.637242432414304, -0.1695396601122212, 0.7486276534419076]  # exact modulo of the binary64 period
+    # the first two: the nearest binary64 in the range to the exact reduction by the true 2 pi
+    # (200-bit values; the second, x + 2 pi = 3.14159265358979291..., is nearer fl(pi) than
+    # 3.1415926535897927, which 1.1.1 gave); the rest, beyond 2^27 periods, the exact modulo of the
+    # binary64 period (as in 1.1.1)
+    expected = [-3.1415926535897927, 3.141592653589793, 2.637242432414304, -0.1695396601122212,
+    0.7486276534419076]
     np.testing.assert_array_equal(angles.ssa(np.array(big)), expected)
     np.testing.assert_array_equal(np.array(ca.DM(angles_ca.ssa(big))).ravel(), expected)
 
@@ -54,6 +63,7 @@ def test_circular_mean_across_the_wrap_and_zero_resultant():
 
 def test_course_and_range_of_signed_zero_and_extreme_offsets():
     import casadi as ca
+
     from more_transformations import kernels as K
     from more_transformations.casadi import angles as angles_ca
 
@@ -224,6 +234,7 @@ def test_unwrap_sequence_degrees_axis_and_short_inputs():
 
 def test_unwrap_sequence_casadi_twin_and_namespace():
     import casadi as ca
+
     from more_transformations.casadi import angles as angles_ca
 
     x = angles.ssa(np.cumsum(np.random.default_rng(5).normal(0.0, 2.0, 120)))
@@ -236,3 +247,96 @@ def test_unwrap_sequence_casadi_twin_and_namespace():
     with pytest.raises(ValueError):
         angles_ca.unwrap_sequence(x, axis=1)
     assert angles.Angles.unwrap_sequence is angles.unwrap_sequence
+
+
+# 1.1.2: the reduction by the true 2 pi. Each value is the exact x - 2 pi k rounded to the nearest
+# binary64, computed with 200-bit arithmetic (mpmath); 1.1.1 reduced by fl(2 pi) alone (2.449e-16
+# short of 2 pi) and differs at every row.
+_SSA_EXACT = [
+    # 1.1.1: -2.7532739354173272, 0.55 ulp off (a simulator survey case)
+    (3.529911371762259, -2.7532739354173277),
+    (7.0, 0.7168146928204135),
+    (-7.0, -0.7168146928204135),
+    (6.283185307179586, -2.4492935982947064e-16),  # fl(2 pi) is below 2 pi: 1.1.1 gave 0
+    (-6.283185307179586, 2.4492935982947064e-16),
+    (6.283185307179587, 6.432490598706546e-16),
+    (-6.283185307179587, -6.432490598706546e-16),
+    (12.566370614459172, 9.999951841531744e-11),
+    (-9.42477796076938, -3.1415926535897927),
+    (9.42477796076938, 3.1415926535897927),
+    (4.71238898038469, -1.5707963267948968),
+    (3.1415926535898, -3.1415926535897865),
+    (1000.0, 0.9735361584457501),
+    (-123456.789, 1.5191007716903777),
+    (500000000.0, -2.8528949418391005),
+    # near k 2 pi with k above 3e7: the second part of the low period needs its own two-sum
+    (660701904.4283442, -1.1407718289762035e-14),
+    (-472500618.1968184, -8.84673839361998e-15),
+    (200617928.54001492, 8.356487156563457e-10),
+    (330350952.2141721, -5.7038591448810174e-15),
+    (-802471714.1600597, -3.3425948626253826e-09),
+]
+_WRAP_EXACT = [
+    (3.529911371762259, 3.529911371762259),
+    (7.0, 0.7168146928204135),
+    (-7.0, 5.566370614359173),
+    (6.283185307179586, 6.283185307179586),  # fl(2 pi) < 2 pi is in [0, 2 pi)
+    (-6.283185307179586, 2.4492935982947064e-16),
+    (6.283185307179587, 6.432490598706546e-16),
+    (-6.283185307179587, 6.283185307179586),
+    (12.566370614459172, 9.999951841531744e-11),
+    (-9.42477796076938, 3.1415926535897936),
+    (9.42477796076938, 3.1415926535897927),
+    (1000.0, 0.9735361584457501),
+    (-123456.789, 1.5191007716903777),
+    (500000000.0, 3.4302903653404857),
+    (-3.141592653589793, 3.1415926535897936),
+    (-1e-20, 0.0),  # nearer 2 pi (= 0) than fl(2 pi)
+]
+
+
+@pytest.mark.parametrize("x, want", _SSA_EXACT)
+def test_ssa_is_the_nearest_binary64_of_the_reduction_by_the_true_two_pi(x, want):
+    from more_transformations import kernels as K
+
+    assert angles.ssa(x) == want and K.ssa(x) == want
+
+
+@pytest.mark.parametrize("x, want", _WRAP_EXACT)
+def test_wrap_0_2pi_is_the_nearest_binary64_of_the_reduction_by_the_true_two_pi(x, want):
+    from more_transformations import kernels as K
+
+    assert angles.wrap_0_2pi(x) == want and K.wrap_0_2pi(x) == want
+
+
+def test_the_true_period_reduction_keeps_an_angle_in_range_and_the_large_angle_form():
+    rng = np.random.default_rng(21)
+    x = rng.uniform(-np.pi, np.pi, 2000)
+    assert np.array_equal(angles.ssa(x), x) and np.signbit(angles.ssa(-0.0))  # unchanged, -0.0 kept
+    y = rng.uniform(0.0, 2.0 * np.pi, 2000)
+    assert np.array_equal(angles.wrap_0_2pi(y), y)
+    # beyond 2^27 periods (8.4e8 rad) the reduction is by the binary64 period alone, as in 1.1.1
+    big = np.array([1e9, -1e9, 1e16, 1e18, 1e100])
+    r = np.fmod(big, 2.0 * np.pi)
+    r = r - (0.0 - (r <= -np.pi) * (2.0 * np.pi))
+    assert np.array_equal(angles.ssa(big), r - (r > np.pi) * (2.0 * np.pi))
+    assert np.signbit(angles.ssa(-(2.0**27) * (2.0 * np.pi)))  # an exact multiple: -0.0, as in 1.1.1
+    with np.errstate(invalid="ignore"):  # fmod of inf
+        assert np.all(np.isnan(angles.ssa(np.array([np.nan, np.inf, -np.inf]))))
+
+
+def test_the_casadi_twins_keep_the_low_part_in_symbolic_expressions():
+    """The error-free two-sums are algebraically zero; CasADi folded them to 0 in SX and MX
+    expressions until they were held (casadi.utils._held). The symbolic twins equal the kernels
+    bit for bit, up to the sign of a zero result (CasADi drops + 0.0)."""
+    import casadi as ca
+
+    from more_transformations.casadi import angles as angles_ca
+
+    x = np.array([a for a, _ in _SSA_EXACT] + [-0.884615002891207, -1.481881241351109, 1e-20,
+    -1e-20, np.pi, -np.pi])
+    for kind in (ca.SX, ca.MX):
+        s = kind.sym("x", x.size)
+        out = ca.Function("f", [s], [angles_ca.ssa(s), angles_ca.wrap_0_2pi(s)])(x)
+        assert np.array_equal(np.array(out[0]).ravel(), angles.ssa(x))
+        assert np.array_equal(np.array(out[1]).ravel(), angles.wrap_0_2pi(x))
