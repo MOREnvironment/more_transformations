@@ -236,7 +236,7 @@ def test_T_euler_entries_and_inverse_are_euler_T_euler_bit_for_bit():
         assert np.array_equal(out, T)
         K.T_euler_inv_into(phi, theta, out)
         assert np.array_equal(out, Ti)
-    # the array form (the batch of 0.4.7) equals the scalar kernel copy by copy
+    # the array form equals the scalar kernel copy by copy
     T_batch, Ti_batch = euler.T_euler(A[:, 0], A[:, 1]), euler.T_euler_inv(A[:, 0], A[:, 1])
     for i, (phi, theta, _) in enumerate(A):
         assert np.array_equal(T_batch[i], np.array(K.T_euler_entries(phi, theta)).reshape(3, 3))

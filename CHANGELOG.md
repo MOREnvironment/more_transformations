@@ -155,8 +155,7 @@ its input checks or its returned values.
 
 ## 1.0.0 (2026-11-29)
 
-The first stable API. It replaces the 0.x modules and classes; there is no
-compatibility layer. The name table from 0.x is in `docs/migration.rst`.
+The first stable API.
 
 ### Input checks
 Added after the first `v1.0.0` tag (2026-11-25) and before the release was published; the tag was moved to
@@ -309,13 +308,6 @@ value of an accepted input changes.
 - `Parameter(...)`: `minimum_exclusive`, `maximum_exclusive` and `source_kind` are
   keyword-only; `kernels.euler.GIMBAL_TOL` is private.
 
-### Removed
-- Every 0.x module, class and function, the deprecation helpers, and the
-  `more_transformations.more_casadi_transformations` package.
-- The `casadi`, `numba`, `all`, `geodesy` and `magnetic` extras.
-- `kernels.T_euler_batch` and `kernels.T_euler_inv_batch`; use `euler.T_euler`
-  and `euler.T_euler_inv` with arrays.
-
 ### Added
 - `magnetic.field_ned(lat, lon, h=0.0, *, date=None, high_resolution=False, unit="deg")`
   returns the main field in NED [nT] with the declination and the inclination,
@@ -326,92 +318,3 @@ value of an accepted input changes.
 - Documentation in `docs/` (Sphinx), `CITATION.cff`, `CONTRIBUTING.md`.
 - CI builds the wheel and runs the tests against the installed package and
   compiles every kernel with Numba.
-
-## 0.6.0 (2026-11-21)
-
-### Added
-- `FrameConventions`: batched `(N, 3)` NED↔ENU and FRD↔FLU swaps; quaternion
-  order helpers between `(w, x, y, z)` and ROS `(x, y, z, w)`; `to_frame` /
-  `from_frame` with a frame parameter `"NED"` or `"ENU"` (any case) for world
-  and body vectors, rotations and quaternions.
-- `LocalGeodesy.llh_to_enu` / `enu_to_llh` and
-  `ECEFFlatEarthTransforms.llh_to_flat_enu` / `flat_enu_to_llh`.
-- `kernels.course_of`, `kernels.bearing_range`;
-  `MatrixTransforms.course_of` / `bearing_and_range` (frame `"NED"` or
-  `"ENU"`). A zero vector has course 0.
-- `MatrixTransforms.circular_mean` (weighted; scale-free in the weights; 0 for
-  a zero resultant).
-- numpy `MatrixTransforms.Rzyx_row3`.
-
-## 0.5.1 (2026-11-21)
-
-### Fixed
-- Euler angles from a rotation or quaternion at and near pitch ±90°: pitch from
-  `atan2(-R31, sqrt(R32² + R33²))`, gimbal case `φ = 0`, `ψ = atan2(-R12, R22)`.
-  One implementation for `euler_from_R_bn` and `quaternion_to_euler(_fossen)`.
-- Longitude difference across ±180° in `llh_to_flat` and in UTM forward and inverse.
-- `ecef_to_llh` at the Earth centre returns `(0, 0, -a)`. The numpy version
-  raises `ValueError` below its height domain (-1e5 m) or without convergence;
-  the domain is -1e5 m to 1e9 m, and results above it are returned without the
-  guarantee.
-- Angle wraps reduce the original angle before the period correction, so large
-  angles keep their remainder.
-- CasADi `dms_to_decimal` treats `-0.0` degrees as negative; CasADi `floor_mod`
-  takes the sign of the modulus.
-- `convert_vec` and `convert_vec_quat` (numpy and CasADi) read `"body"`/`"ned"` in
-  any case; before, any other spelling than lowercase rotated the wrong way. Other
-  names raise `ValueError`. numpy `T_euler` and `T_euler_inv` raise for an unknown
-  `mode`.
-
-### Changed
-- WGS-84 `b`, `e²`, `e'²` derived from the defining `a` and `1/f`; normal gravity
-  and the meridian radius use `WGS84_E2`.
-- CasADi `ecef_to_llh` default `iterations` is 4.
-- Packaging: `pyproject.toml` (setuptools, setuptools-scm); the version comes from
-  the git tag; `py.typed`; extra `numba`. `setup.py` removed.
-
-### Added
-- `kernels.ssa_deg`, `wrap_0_2pi`, `wrap_0_360`, `euler_from_R_entries`,
-  `prime_vertical_radius`; CasADi `wrap_pm_180`, `wrap_0_2pi`, `wrap_0_360`.
-
-### Known limits
-- The normal-gravity constants `GRAVITY_EQUATOR` and `GRAVITY_K` were not yet
-  checked against the WGS-84 definition (NIMA TR8350.2).
-
-## 0.5.0
-- Angles wrap to `(-π, π]` everywhere (π included, -π maps to π).
-- `more_transformations.kernels`: compile-ready plain functions; the class
-  methods are built from them.
-- `mode` accepts only `"fossen"`; other values raise `ValueError`.
-
-## 0.4.6
-- `UTM.from_wgs84(..., zone=...)` forces the zone.
-
-## 0.4.5
-- `magnetic_declination(..., high_resolution=True)`: WMMHR-2025; `pygeomag>=1.1`.
-
-## 0.4.4
-- `QuatNEDBodyTransforms.from_rotation_vector`, `to_rotation_vector`,
-  `from_double_gibbs_vector`.
-
-## 0.4.3
-- `ECEFNEDtransform.earth_rate_ned`.
-
-## 0.4.2
-- `MatrixTransforms.unwrap_angle`.
-
-## 0.4.1
-- Batched rotations: `R_bn_batch`, `Rx_batch`, `Ry_batch`, `Rz_batch`, `Rzyx_batch`.
-
-## 0.4.0
-- `rigid_body_transforms`, `frame_conventions`; quaternion `slerp`,
-  `mean_quaternion`, `q_between_vectors`.
-
-## 0.3.0
-- `local_geodesy`, `utm`, `magnetic`, DMS conversions in `geo_utils`.
-- Fixed: `ecef_to_ned_matrix` returned the transpose (NED → ECEF).
-
-## 0.2.0
-- `MatrixTransforms.vex`, `so3_log`, `angle_axis`, `q_from_R`, `attitude_determination`.
-- Fixed: `MatrixTransforms.Rzyx` computed `Rx(ψ)Ry(θ)Rz(φ)`.
-- `MatrixTransforms.Rx/Ry/Rz` take radians.

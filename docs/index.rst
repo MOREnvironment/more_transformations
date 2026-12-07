@@ -41,4 +41,3 @@ Contents
    api
    casadi
    kernels
-   migration

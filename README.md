@@ -24,7 +24,6 @@ same modules, names, argument order and defaults.
 - [CasADi Form](#casadi-form)
 - [Compile-Ready Kernels](#compile-ready-kernels)
 - [Block Parameters](#block-parameters)
-- [Coming from 0.x](#coming-from-0x)
 - [Tests and Documentation](#tests-and-documentation)
 - [References](#references)
 - [License](#license)
@@ -290,11 +289,6 @@ frozen = freeze(block, DECLARED, numbers) # block with the numbers inside
 merged = compose(("rigid_body", rb), ("hydrostatics", hs))
 check_symmetric_positive_definite(frozen(nu=..., nu_r=...), "M")
 ```
-
-## Coming from 0.x
-
-1.0 has no compatibility layer: the 0.x classes and names are gone. Every old name and its 1.0 replacement is listed
-in [`docs/migration.rst`](docs/migration.rst).
 
 ## Tests and Documentation
 
